@@ -13,10 +13,26 @@ Legend: 🔓 public · 🔒 protect · roles = `requireRole` · branch = `requir
 
 | Method & Path | Chain | Notes |
 | :-- | :-- | :-- |
-| `POST /auth/login` | 🔓 + validator | Body `{email,password}`; generic 401; inactive 403; sets httpOnly cookies; returns `token`, `refreshToken`, `user` |
+| `POST /auth/login` | 🔓 + validator | Unified login for all roles (`super_admin`, `developer`, staff); returns DB `user.role`, records `DEVELOPER_LOGIN` audit for `developer` |
+| `POST /auth/setup-developer` | 🔓 + `x-developer-key` | One-time Developer provisioning; permanently invalidates `DEVELOPER_SETUP_KEY` on success |
+| `POST /auth/request-super-admin-otp` | 🔒 → roles[developer] | Sends 6-digit OTP to logged-in Developer's email; returns funny `403` if Super Admin already exists |
+| `POST /auth/setup-super-admin-otp` | 🔒 → roles[developer] | Verifies Developer OTP and provisions single `super_admin` |
 | `POST /auth/register` | 🔒 → roles[super_admin] → validator | Creates staff, NO token; 201/403/401/409/400; cross-field `branch:'all'` super-only |
 | `GET /auth/me` | 🔒 | Current user (DB lookup, no password) |
 | `POST /auth/logout` | 🔓 | Clears cookies |
+
+## Developer Console & Diagnostics — `modules/developer/developer.routes.js`
+
+Chain order: 🔒 → roles[developer].
+
+| Method & Path | Notes |
+| :-- | :-- |
+| `GET /developer/health` | System health, DB status, memory, uptime, `superAdminExists` flag |
+| `GET /developer/error-logs` | Last 100 sanitized error logs (secrets/tokens/URIs redacted) |
+| `GET /developer/integrations` | Integration config status (MongoDB, Email, Cloudflare R2, JWT) without secret values |
+| `GET /developer/activity` | `DeveloperAuditLog` history |
+| `POST /developer/diagnostics/run` | One-click diagnostics across 10 CRM/infra modules (non-mutating) |
+| `POST /developer/feature-tests/run` | Isolated synthetic feature tests (`jwt_roundtrip`, `rbac_isolation`, `sla_engine`, `email_validation`) |
 
 ## Users — `modules/users/user.routes.js`
 

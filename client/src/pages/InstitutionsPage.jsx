@@ -27,6 +27,7 @@ import { AddInstitutionModal } from '../components/institutions/AddInstitutionMo
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { BRANCHES, ROLES } from '../config/constants';
 import '../styles/institutions.css';
 
@@ -57,6 +58,7 @@ export const InstitutionsPage = () => {
   // Filters
   const [activeTypeTab, setActiveTypeTab] = useState('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 350);
   const [branchFilter, setBranchFilter] = useState('all');
   const [partnershipFilter, setPartnershipFilter] = useState('all');
   const [page, setPage] = useState(1);
@@ -68,12 +70,12 @@ export const InstitutionsPage = () => {
   // TanStack Query Filters Memoization
   const filters = useMemo(() => {
     const f = { page, limit: 12 };
-    if (search.trim()) f.search = search.trim();
+    if (debouncedSearch.trim()) f.search = debouncedSearch.trim();
     if (activeTypeTab !== 'all') f.type = activeTypeTab;
     if (branchFilter !== 'all') f.branch = branchFilter;
     if (partnershipFilter !== 'all') f.partnership_status = partnershipFilter;
     return f;
-  }, [page, search, activeTypeTab, branchFilter, partnershipFilter]);
+  }, [page, debouncedSearch, activeTypeTab, branchFilter, partnershipFilter]);
 
   // Unified TanStack Query Cache (Zero Redundant Network Requests)
   const {
@@ -90,12 +92,11 @@ export const InstitutionsPage = () => {
   // Reset page when filters change
   useEffect(() => {
     setPage(1);
-  }, [search, activeTypeTab, branchFilter, partnershipFilter]);
+  }, [debouncedSearch, activeTypeTab, branchFilter, partnershipFilter]);
 
-  // Debounced or direct search trigger on Enter / Reset page
+  // Debounced search input update
   const handleSearchChange = (e) => {
     setSearch(e.target.value);
-    setPage(1);
   };
 
   const handleSearchSubmit = (e) => {
@@ -114,12 +115,12 @@ export const InstitutionsPage = () => {
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     try {
-      await deleteInstitution(deleteTarget._id);
-      toast.success(`${deleteTarget.name} has been removed.`);
+      const res = await deleteInstitution(deleteTarget._id);
+      toast.success(res?.data?.message || res?.message || `${deleteTarget.name} has been removed.`);
       setDeleteTarget(null);
     } catch (err) {
       console.error('Failed to delete institution:', err);
-      toast.error('Failed to delete institution.');
+      toast.error(err?.friendlyMessage || err?.response?.data?.message || 'Failed to delete institution.');
     }
   };
 

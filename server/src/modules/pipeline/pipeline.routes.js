@@ -19,7 +19,7 @@ router.use(pipelineLimiter);
 router.use(protect);
 router.use(requireBranchAccess());
 
-// 1. Dashboard Summary: All authenticated staff roles
+// 1. Dashboard Summary: All authenticated staff roles + Developer (read-only)
 router.get(
   '/dashboard-summary',
   requireRole(
@@ -27,12 +27,13 @@ router.get(
     ROLES.BRANCH_MANAGER,
     ROLES.COUNSELLOR,
     ROLES.APPLICATION_OFFICER,
-    ROLES.MARKETING
+    ROLES.MARKETING,
+    ROLES.DEVELOPER
   ),
   getDashboardSummary
 );
 
-// 2. Global Search: All authenticated staff roles
+// 2. Global Search: All authenticated staff roles + Developer (read-only)
 router.get(
   '/global-search',
   requireRole(
@@ -40,15 +41,16 @@ router.get(
     ROLES.BRANCH_MANAGER,
     ROLES.COUNSELLOR,
     ROLES.APPLICATION_OFFICER,
-    ROLES.MARKETING
+    ROLES.MARKETING,
+    ROLES.DEVELOPER
   ),
   globalSearch
 );
 
-// 3. View Pipeline: super_admin, branch_manager, counsellor, application_officer (marketing excluded)
+// 3. View Pipeline: super_admin, branch_manager, counsellor, application_officer, developer (marketing excluded)
 router.get(
   '/',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER, ROLES.DEVELOPER),
   getPipeline
 );
 

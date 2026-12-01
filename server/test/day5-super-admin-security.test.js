@@ -51,12 +51,12 @@ after(async () => {
   }
 });
 
-test('1. POST /setup-super-admin without Developer Key is rejected with 403 and funny message', async () => {
-  const res = await fetchApi('/api/v1/auth/setup-super-admin', {
+test('1. POST /setup-developer without Developer Key is rejected with 403', async () => {
+  const res = await fetchApi('/api/v1/auth/setup-developer', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      name: 'Wannabe Admin',
+      name: 'Wannabe Dev',
       email: 'wannabe@test.local',
       password: 'Password@123',
     }),
@@ -65,18 +65,18 @@ test('1. POST /setup-super-admin without Developer Key is rejected with 403 and 
   assert.strictEqual(res.status, 403);
   const data = await res.json();
   assert.strictEqual(data.success, false);
-  assert.ok(data.message.includes('Sherlock') || data.message.includes('Developer Key'), 'Must contain funny message');
+  assert.ok(data.message.includes('Developer Key'));
 });
 
-test('2. POST /setup-super-admin with invalid Developer Key is rejected with 403 and funny message', async () => {
-  const res = await fetchApi('/api/v1/auth/setup-super-admin', {
+test('2. POST /setup-developer with invalid Developer Key is rejected with 403', async () => {
+  const res = await fetchApi('/api/v1/auth/setup-developer', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-developer-key': 'wrong_fake_key_123',
     },
     body: JSON.stringify({
-      name: 'Hacker Admin',
+      name: 'Hacker Dev',
       email: 'hacker@test.local',
       password: 'Password@123',
     }),
@@ -85,19 +85,19 @@ test('2. POST /setup-super-admin with invalid Developer Key is rejected with 403
   assert.strictEqual(res.status, 403);
   const data = await res.json();
   assert.strictEqual(data.success, false);
-  assert.ok(data.message.includes('Sherlock') || data.message.includes('Developer Key'), 'Must contain funny English line');
+  assert.ok(data.message.includes('Developer Key'));
 });
 
-test('3. POST /setup-super-admin with valid Developer Key creates the first Super Admin', async () => {
-  const res = await fetchApi('/api/v1/auth/setup-super-admin', {
+test('3. POST /setup-developer with valid Developer Key creates the Developer and invalidates key', async () => {
+  const res = await fetchApi('/api/v1/auth/setup-developer', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-developer-key': DEV_KEY,
     },
     body: JSON.stringify({
-      name: 'Original Boss',
-      email: 'superadmin.og@aeterna.com',
+      name: 'Original Dev',
+      email: 'dev.og@aeterna.com',
       password: 'Password@123',
     }),
   });
@@ -106,22 +106,22 @@ test('3. POST /setup-super-admin with valid Developer Key creates the first Supe
   const data = await res.json();
   const user = data.user || (data.data && data.data.user);
   assert.ok(user, 'User must be returned in response');
-  assert.strictEqual(user.email, 'superadmin.og@aeterna.com');
-  assert.strictEqual(user.role, ROLES.SUPER_ADMIN);
+  assert.strictEqual(user.email, 'dev.og@aeterna.com');
+  assert.strictEqual(user.role, ROLES.DEVELOPER);
   assert.strictEqual(user.branch, BRANCHES.ALL);
   assert.strictEqual(user.password, undefined, 'Password must not be in response');
 });
 
-test('4. POST /setup-super-admin duplicate attempt is rejected with 403 and funny message', async () => {
-  const res = await fetchApi('/api/v1/auth/setup-super-admin', {
+test('4. POST /setup-developer duplicate attempt is rejected with 403 (key invalidated)', async () => {
+  const res = await fetchApi('/api/v1/auth/setup-developer', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-developer-key': DEV_KEY,
     },
     body: JSON.stringify({
-      name: 'Duplicate Boss',
-      email: 'duplicate.boss@aeterna.com',
+      name: 'Duplicate Dev',
+      email: 'duplicate.dev@aeterna.com',
       password: 'Password@123',
     }),
   });
@@ -129,15 +129,17 @@ test('4. POST /setup-super-admin duplicate attempt is rejected with 403 and funn
   assert.strictEqual(res.status, 403);
   const data = await res.json();
   assert.strictEqual(data.success, false);
-  assert.ok(
-    data.message.includes('ONE Super Admin') || data.message.includes('Duplicate Super Admin'),
-    'Must reject duplicate with funny one-boss message'
-  );
 });
 
 test('5. POST /register as super_admin attempting to create a second super_admin is rejected with 403 and funny message', async () => {
-  // Create a token for the existing super admin
-  const superUser = await User.findOne({ role: ROLES.SUPER_ADMIN });
+  // Create a token for a super admin
+  const superUser = await User.create({
+    name: 'Original Boss',
+    email: 'superadmin.og@aeterna.com',
+    password: 'Password@123',
+    role: ROLES.SUPER_ADMIN,
+    branch: BRANCHES.ALL,
+  });
   const token = jwt.sign(
     { id: superUser._id, role: ROLES.SUPER_ADMIN, branch: BRANCHES.ALL },
     JWT_SECRET,

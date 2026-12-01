@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../modules/users/user.model');
+const { ROLES } = require('../config/constants');
 const { asyncHandler, ApiError } = require('../utils/devilWrapper');
 
 /**
@@ -69,6 +70,25 @@ const protect = asyncHandler(async (req, res, next) => {
         403,
         'Password change required. You must change your temporary password before accessing CRM features.',
         { code: 'PASSWORD_CHANGE_REQUIRED', mustChangePassword: true }
+      );
+    }
+  }
+
+  if (user.role === ROLES.DEVELOPER && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    const rawPath = (req.originalUrl || (req.baseUrl ? req.baseUrl + req.path : req.url) || req.path || '').split('?')[0];
+    const isAllowedDeveloperWrite =
+      rawPath.includes('/developer/') ||
+      rawPath.endsWith('/auth/request-super-admin-otp') ||
+      rawPath.endsWith('/auth/setup-super-admin-otp') ||
+      rawPath.endsWith('/auth/logout') ||
+      rawPath.endsWith('/auth/refresh') ||
+      rawPath.endsWith('/auth/change-password') ||
+      rawPath.endsWith('/auth/check-permission');
+
+    if (!isAllowedDeveloperWrite) {
+      throw new ApiError(
+        403,
+        'Access forbidden: Developer account is strictly read-only for production business records and permissions.'
       );
     }
   }

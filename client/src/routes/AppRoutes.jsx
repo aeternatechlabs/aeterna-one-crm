@@ -2,11 +2,13 @@ import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppLayout } from '../components/layout/AppLayout';
 import { ProtectedRoute } from '../components/auth/ProtectedRoute';
-import { LoadingSpinner } from '../components/common/LoadingSpinner';
 
 // Lazy-loaded route components for optimized bundle splitting
 const LoginPage = lazy(() =>
   import('../pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const DeveloperConsolePage = lazy(() =>
+  import('../pages/DeveloperConsolePage').then((m) => ({ default: m.DeveloperConsolePage }))
 );
 const ResetPasswordPage = lazy(() =>
   import('../pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
@@ -50,7 +52,7 @@ const NotFoundPage = lazy(() =>
 
 export const AppRoutes = () => {
   return (
-    <Suspense fallback={<LoadingSpinner text="Loading workspace..." />}>
+    <Suspense fallback={null}>
       <Routes>
         {/* Public Routes */}
         <Route path="/login" element={<LoginPage />} />
@@ -68,6 +70,7 @@ export const AppRoutes = () => {
                 <ProtectedRoute
                   allowedRoles={[
                     'super_admin',
+                    'developer',
                     'branch_manager',
                     'counsellor',
                     'marketing',
@@ -83,6 +86,7 @@ export const AppRoutes = () => {
                 <ProtectedRoute
                   allowedRoles={[
                     'super_admin',
+                    'developer',
                     'branch_manager',
                     'counsellor',
                     'application_officer',
@@ -98,6 +102,7 @@ export const AppRoutes = () => {
                 <ProtectedRoute
                   allowedRoles={[
                     'super_admin',
+                    'developer',
                     'branch_manager',
                     'counsellor',
                     'application_officer',
@@ -113,6 +118,7 @@ export const AppRoutes = () => {
                 <ProtectedRoute
                   allowedRoles={[
                     'super_admin',
+                    'developer',
                     'branch_manager',
                     'counsellor',
                     'application_officer',
@@ -128,6 +134,7 @@ export const AppRoutes = () => {
                 <ProtectedRoute
                   allowedRoles={[
                     'super_admin',
+                    'developer',
                     'branch_manager',
                     'counsellor',
                     'application_officer',
@@ -143,6 +150,7 @@ export const AppRoutes = () => {
                 <ProtectedRoute
                   allowedRoles={[
                     'super_admin',
+                    'developer',
                     'branch_manager',
                   ]}
                 >
@@ -156,6 +164,7 @@ export const AppRoutes = () => {
                 <ProtectedRoute
                   allowedRoles={[
                     'super_admin',
+                    'developer',
                     'branch_manager',
                     'counsellor',
                     'application_officer',
@@ -171,9 +180,18 @@ export const AppRoutes = () => {
                 <ProtectedRoute
                   allowedRoles={[
                     'super_admin',
+                    'developer',
                   ]}
                 >
                   <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/developer"
+              element={
+                <ProtectedRoute allowedRoles={['developer']}>
+                  <DeveloperConsolePage />
                 </ProtectedRoute>
               }
             />

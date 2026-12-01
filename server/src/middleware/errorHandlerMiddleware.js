@@ -9,6 +9,7 @@ const {
   getCategoryForStatus,
 } = require('../shield/errorCatalogue');
 const { logSecurityEvent } = require('../shield/securityLogger');
+const { recordErrorLog } = require('../modules/developer/errorLogBuffer');
 
 const errorHandler = (err, req, res, next) => {
   let statusCode = err.statusCode || (err.status && typeof err.status === 'number' ? err.status : 500);
@@ -121,6 +122,18 @@ const errorHandler = (err, req, res, next) => {
   // Security logging for audit & debugging
   try {
     logSecurityEvent(req, res, { statusCode, code, message, errors });
+  } catch (_) {}
+
+  try {
+    recordErrorLog({
+      requestId,
+      statusCode,
+      code,
+      method: req.method,
+      path: req.originalUrl || req.url,
+      message,
+      userRole: req.user?.role || 'anonymous',
+    });
   } catch (_) {}
 
   // Server console logging for 500 exceptions (dev only)

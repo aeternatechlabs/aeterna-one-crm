@@ -110,28 +110,77 @@ export const useInstitution = (id, queryOptions = {}) => {
 export const useInstitutionMutations = () => {
   const queryClient = useQueryClient();
 
-  const invalidateInstitutionCaches = () => {
-    queryClient.invalidateQueries({ queryKey: INSTITUTION_KEYS.all });
+  const extractInstitution = (res) =>
+    res?.institution || res?.data?.institution || (res?.data?._id ? res.data : null);
+
+  const patchInstitutionLists = (updater) => {
+    queryClient.setQueriesData({ queryKey: INSTITUTION_KEYS.lists() }, (old) => {
+      if (!old) return old;
+      if (Array.isArray(old.institutions)) {
+        return updater(old, 'institutions');
+      }
+      if (old.data && Array.isArray(old.data.institutions)) {
+        return { ...old, data: updater(old.data, 'institutions') };
+      }
+      return old;
+    });
+  };
+
+  const patchInstitutionStats = (updater) => {
+    queryClient.setQueryData(INSTITUTION_KEYS.stats(), (old) => {
+      if (!old) return old;
+      if (old.stats) return { ...old, stats: updater(old.stats) };
+      if (old.data?.stats) return { ...old, data: { ...old.data, stats: updater(old.data.stats) } };
+      return old;
+    });
   };
 
   const createMutation = useMutation({
     mutationFn: (data) => institutionService.createInstitution(data),
-    onSuccess: () => {
-      invalidateInstitutionCaches();
+    onSuccess: (res) => {
+      const created = extractInstitution(res);
+      if (!created) return;
+      patchInstitutionLists((container, key) => ({
+        ...container,
+        [key]: [created, ...container[key]],
+      }));
+      patchInstitutionStats((s) => ({
+        ...s,
+        total: (s.total ?? 0) + 1,
+        totalSchools: (s.totalSchools ?? 0) + (created.institution_type === 'school' ? 1 : 0),
+        totalColleges: (s.totalColleges ?? 0) + (created.institution_type === 'college' ? 1 : 0),
+        totalCoaching:
+          (s.totalCoaching ?? 0) + (created.institution_type === 'coaching_institute' ? 1 : 0),
+      }));
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => institutionService.updateInstitution(id, data),
-    onSuccess: () => {
-      invalidateInstitutionCaches();
+    onSuccess: (res, { id }) => {
+      const updated = extractInstitution(res);
+      if (!updated) return;
+      patchInstitutionLists((container, key) => ({
+        ...container,
+        [key]: container[key].map((inst) => (inst._id === id ? updated : inst)),
+      }));
+      queryClient.setQueryData(INSTITUTION_KEYS.detail(id), (old) =>
+        old ? { ...old, institution: updated } : old
+      );
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => institutionService.deleteInstitution(id),
-    onSuccess: () => {
-      invalidateInstitutionCaches();
+    onSuccess: (_, id) => {
+      patchInstitutionLists((container, key) => ({
+        ...container,
+        [key]: container[key].filter((inst) => inst._id !== id),
+      }));
+      patchInstitutionStats((s) => ({
+        ...s,
+        total: Math.max(0, (s.total ?? 0) - 1),
+      }));
     },
   });
 

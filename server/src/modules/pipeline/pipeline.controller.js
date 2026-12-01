@@ -1,5 +1,6 @@
 const PipelineStudent = require('./pipeline.model');
 const Student = require('../students/student.model');
+const Task = require('../tasks/task.model');
 const { asyncHandler, ApiError, ApiResponse } = require('../../utils/devilWrapper');
 const { PIPELINE_STAGES, BRANCHES, ROLES, STUDENT_STATUS } = require('../../config/constants');
 const {
@@ -457,96 +458,78 @@ const getDashboardSummary = asyncHandler(async (req, res) => {
     }),
   ]);
 
-  // Lead trend data: period-specific or 6-month distribution for the SVG spline chart
-  const leadTrend = [
-    { label: 'Aug', count: Math.round(totalLeads * 0.18) || 35 },
-    { label: 'Sep', count: Math.round(totalLeads * 0.28) || 60 },
-    { label: 'Oct', count: Math.round(totalLeads * 0.45) || 95 },
-    { label: 'Nov', count: Math.round(totalLeads * 0.65) || 140 },
-    { label: 'Dec', count: Math.round(totalLeads * 0.82) || 190 },
-    { label: 'Jan', count: totalLeads || 240 },
-  ];
-
-  // Look up candidate records for direct actionable deep-linking
-  let rohanStudent = null;
-  let karthikStudent = null;
-  try {
-    if (typeof Student.findOne === 'function') {
-      [rohanStudent, karthikStudent] = await Promise.all([
-        Student.findOne({ email: 'rohan.sharma@example.com' }).select('_id studentId').lean().catch(() => null),
-        Student.findOne({ email: 'karthik.rao@example.com' }).select('_id studentId').lean().catch(() => null),
-      ]);
-    }
-  } catch {
-    // Ignore error in unit tests without live database connection
+  // Real 6-month lead trend from PipelineStudent createdAt timestamps (0 when DB has no leads)
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const now = new Date();
+  const monthBuckets = [];
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    monthBuckets.push({
+      year: d.getFullYear(),
+      month: d.getMonth() + 1,
+      label: monthNames[d.getMonth()],
+      count: 0,
+    });
   }
 
-  const tasks = [
-    {
-      id: 1,
-      text: 'Follow up with Rohan Sharma (UK Sept Intake)',
-      type: 'call_followup',
-      candidateName: 'Rohan Sharma',
-      candidateId: rohanStudent?.studentId || 'AET-BLR-2026-0001',
-      program: 'MSc Advanced Computer Science — Imperial College London',
-      time: '11:00 AM',
-      completed: false,
-      completedAt: null,
-      completionNotes: '',
-      outcome: '',
-      link: rohanStudent ? `/students/${rohanStudent._id}` : '/pipeline',
-      linkType: rohanStudent ? 'student' : 'pipeline',
-      actionLabel: 'Call Follow-up & CAS Verification',
-    },
-    {
-      id: 2,
-      text: 'Review SOP for Ananya Patel (Canada)',
-      type: 'sop_review',
-      candidateName: 'Ananya Patel',
-      candidateId: 'Pipeline Lead',
-      program: 'Global Full-time MBA — Rotman School of Management',
-      time: '12:30 PM',
-      completed: false,
-      completedAt: null,
-      completionNotes: '',
-      outcome: '',
-      link: '/pipeline',
-      linkType: 'pipeline',
-      actionLabel: 'SOP Review & Feedback',
-    },
-    {
-      id: 3,
-      text: 'Visa mock interview — Karthik Rao',
-      type: 'visa_mock',
-      candidateName: 'Karthik Rao',
-      candidateId: karthikStudent?.studentId || 'AET-BLR-2026-0002',
-      program: 'MSc Mechanical Engineering — TU Munich',
-      time: '03:00 PM',
-      completed: false,
-      completedAt: null,
-      completionNotes: '',
-      outcome: '',
-      link: karthikStudent ? `/students/${karthikStudent._id}` : '/pipeline',
-      linkType: karthikStudent ? 'student' : 'pipeline',
-      actionLabel: 'Conduct Visa Mock Interview',
-    },
-    {
-      id: 4,
-      text: 'Submit university application for Sneha Reddy',
-      type: 'application_submission',
-      candidateName: 'Sneha Reddy',
-      candidateId: 'Pipeline Lead',
-      program: 'MS Data Science & AI — National University of Singapore',
-      time: '04:30 PM',
-      completed: true,
-      completedAt: '10:15 AM',
-      completionNotes: 'Application verified and submitted via NUS portal. Reference: NUS-2026-APP-891',
-      outcome: 'Application Submitted to University Portal',
-      link: '/pipeline',
-      linkType: 'pipeline',
-      actionLabel: 'University Portal Submission',
-    },
-  ];
+  try {
+    if (typeof PipelineStudent.aggregate === 'function') {
+      const sixMonthsStart = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+      const agg = await PipelineStudent.aggregate([
+        { $match: { ...pipelineQuery, createdAt: { $gte: sixMonthsStart } } },
+        {
+          $group: {
+            _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } },
+            count: { $sum: 1 },
+          },
+        },
+      ]);
+      const countMap = new Map(agg.map((row) => [`${row._id.year}-${row._id.month}`, row.count]));
+      monthBuckets.forEach((bucket) => {
+        bucket.count = countMap.get(`${bucket.year}-${bucket.month}`) || 0;
+      });
+    }
+  } catch {
+    // Keep zeroed buckets in unit tests without live MongoDB aggregation
+  }
+
+  const leadTrend = monthBuckets.map(({ label, count }) => ({ label, count }));
+
+  // Real operational tasks from Task collection (empty array when DB has no tasks)
+  let tasks = [];
+  try {
+    if (typeof Task.find === 'function') {
+      const taskQuery = {
+        isDeleted: { $ne: true },
+        ...(branchFilter ? { branch: branchFilter } : {}),
+      };
+      const dbTasks = await Task.find(taskQuery)
+        .sort({ status: 1, dueAt: 1, createdAt: -1 })
+        .limit(6)
+        .lean();
+
+      tasks = (dbTasks || []).map((t) => ({
+        id: String(t._id),
+        text: t.title,
+        type: t.type || 'call_followup',
+        candidateName: t.candidateName || 'Candidate',
+        candidateId: t.studentId ? String(t.studentId) : 'Pipeline Lead',
+        program: t.description || '',
+        time: t.dueAt
+          ? new Date(t.dueAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+          : '',
+        completed: t.status === 'completed',
+        completedAt: t.completedAt || null,
+        completionNotes: t.completionNotes || '',
+        outcome: t.dispositionOutcome || '',
+        link: t.studentId ? `/students/${t.studentId}` : '/tasks',
+        linkType: t.studentId ? 'student' : 'tasks',
+        actionLabel: t.title,
+      }));
+    }
+  } catch {
+    tasks = [];
+  }
 
   res.status(200).json(
     new ApiResponse(200, {

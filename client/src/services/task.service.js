@@ -32,4 +32,8 @@ export const taskService = {
   deleteTask: async (id) => {
     return handleApiCall('delete', `/tasks/${id}`);
   },
+
+  getAssignableUsers: async (params = { limit: 100 }) => {
+    return handleApiCall('get', '/users', params);
+  },
 };

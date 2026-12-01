@@ -3,6 +3,7 @@ const { ROLES } = require('./constants');
 
 const ROLE_LABELS = {
   [ROLES.SUPER_ADMIN]: 'Founder / Super Admin',
+  [ROLES.DEVELOPER]: 'System Developer',
   [ROLES.BRANCH_MANAGER]: 'Branch Manager',
   [ROLES.COUNSELLOR]: 'Education Counsellor',
   [ROLES.MARKETING]: 'Marketing Lead',
@@ -11,6 +12,7 @@ const ROLE_LABELS = {
 
 const ROLE_DESCRIPTIONS = {
   [ROLES.SUPER_ADMIN]: 'Full global cross-branch authority across all students, staff, reports, and system settings.',
+  [ROLES.DEVELOPER]: 'Read-only cross-branch inspection, diagnostics, error logs, and isolated feature testing without production data mutation.',
   [ROLES.BRANCH_MANAGER]: 'Branch-level operational oversight for candidates, team assignments, and branch scorecards.',
   [ROLES.COUNSELLOR]: 'Student guidance, interaction logging, stage progression, and counseling task completion.',
   [ROLES.APPLICATION_OFFICER]: 'Document verification specialist, university application filings, and compliance audit.',
@@ -23,7 +25,7 @@ const ROLE_DESCRIPTIONS = {
  */
 const ROLE_PERMISSIONS = {
   leads: {
-    view: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.MARKETING],
+    view: [ROLES.SUPER_ADMIN, ROLES.DEVELOPER, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.MARKETING],
     create: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.MARKETING],
     update: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR],
     assign: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER],
@@ -31,13 +33,13 @@ const ROLE_PERMISSIONS = {
     export: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER],
   },
   pipeline: {
-    view: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER],
+    view: [ROLES.SUPER_ADMIN, ROLES.DEVELOPER, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER],
     create: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR],
     moveStage: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR],
     overrideStage: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER],
   },
   students: {
-    view: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER],
+    view: [ROLES.SUPER_ADMIN, ROLES.DEVELOPER, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER],
     create: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR],
     updateNotes: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR],
     uploadDocs: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER],
@@ -45,22 +47,27 @@ const ROLE_PERMISSIONS = {
     deleteDocs: [ROLES.SUPER_ADMIN],
   },
   tasks: {
-    view: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER],
+    view: [ROLES.SUPER_ADMIN, ROLES.DEVELOPER, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER],
     create: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR],
     complete: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR],
     reassign: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER],
   },
   reports: {
-    viewBranch: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER],
-    viewAllBranches: [ROLES.SUPER_ADMIN],
+    viewBranch: [ROLES.SUPER_ADMIN, ROLES.DEVELOPER, ROLES.BRANCH_MANAGER],
+    viewAllBranches: [ROLES.SUPER_ADMIN, ROLES.DEVELOPER],
     export: [ROLES.SUPER_ADMIN],
   },
   settings: {
-    view: [ROLES.SUPER_ADMIN],
+    view: [ROLES.SUPER_ADMIN, ROLES.DEVELOPER],
     manageStaff: [ROLES.SUPER_ADMIN],
     manageBranches: [ROLES.SUPER_ADMIN],
     manageIntegrations: [ROLES.SUPER_ADMIN],
-    viewAuditLogs: [ROLES.SUPER_ADMIN],
+    viewAuditLogs: [ROLES.SUPER_ADMIN, ROLES.DEVELOPER],
+  },
+  developer: {
+    console: [ROLES.DEVELOPER],
+    diagnostics: [ROLES.DEVELOPER],
+    featureTests: [ROLES.DEVELOPER],
   },
 };
 

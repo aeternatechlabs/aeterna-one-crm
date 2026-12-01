@@ -1,5 +1,4 @@
 const { ResendEmailProvider } = require('./providers/resend.provider');
-const { GmailRollbackProvider } = require('./providers/gmail.provider');
 
 class DevelopmentSimulatorProvider {
   constructor() {
@@ -45,10 +44,6 @@ function getEmailProvider(overrideProvider = null) {
     return new DevelopmentSimulatorProvider();
   }
 
-  if (providerName === 'gmail') {
-    return new GmailRollbackProvider();
-  }
-
   if (providerName === 'resend') {
     return new ResendEmailProvider();
   }
@@ -63,6 +58,5 @@ function getEmailProvider(overrideProvider = null) {
 module.exports = {
   getEmailProvider,
   ResendEmailProvider,
-  GmailRollbackProvider,
   DevelopmentSimulatorProvider,
 };

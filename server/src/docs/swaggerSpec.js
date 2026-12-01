@@ -127,6 +127,149 @@ module.exports = {
         }
       }
     },
+    "/auth/setup-developer": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Provision Initial Developer Account (One-Time Setup)",
+        "description": "Creates the initial Developer account using the one-time DEVELOPER_SETUP_KEY (via body `developerKey` or `x-developer-key` header) and permanently invalidates the key.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "developerKey",
+                  "name",
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "developerKey": {
+                    "type": "string",
+                    "example": "your-one-time-developer-setup-key"
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "Lead Developer"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "dev@aeterna.one"
+                  },
+                  "password": {
+                    "type": "string",
+                    "example": "DevSecure@1234"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "example": "+919876543210"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Developer account provisioned and Developer Key permanently invalidated"
+          },
+          "400": {
+            "description": "Missing required fields or password policy failure"
+          },
+          "403": {
+            "description": "Invalid Developer Key or setup already completed"
+          },
+          "409": {
+            "description": "Account with this email already exists"
+          }
+        }
+      }
+    },
+    "/auth/request-super-admin-otp": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Request Super Admin Setup OTP (Developer Only)",
+        "description": "Sends a 6-digit verification OTP to the authenticated Developer's email to authorize initial Super Admin creation. Rejects with 403 if a Super Admin already exists.",
+        "responses": {
+          "200": {
+            "description": "OTP dispatched to authenticated Developer email"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Developer role required or Super Admin already exists"
+          }
+        }
+      }
+    },
+    "/auth/setup-super-admin-otp": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Create Initial Super Admin with OTP (Developer Only)",
+        "description": "Verifies the OTP sent to the Developer's email and creates the single Super Admin account.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "email",
+                  "password",
+                  "otp"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Super Admin"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "superadmin@aeterna.one"
+                  },
+                  "password": {
+                    "type": "string",
+                    "example": "Admin@123456"
+                  },
+                  "otp": {
+                    "type": "string",
+                    "example": "123456"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "example": "+919876543210"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Super Admin account created successfully"
+          },
+          "400": {
+            "description": "Missing fields, expired OTP, or password policy failure"
+          },
+          "401": {
+            "description": "Invalid OTP or unauthorized"
+          },
+          "403": {
+            "description": "Developer role required or Super Admin already exists"
+          }
+        }
+      }
+    },
     "/auth/login": {
       "post": {
         "tags": [

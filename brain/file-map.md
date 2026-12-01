@@ -61,6 +61,8 @@
 | `src/scripts/convert_to_webp.py` | `npm run convert:image` — On-demand single-image WebP converter CLI (prompts user for image path, compresses with Pillow RGBA 85q, reports savings, offers deletion) |
 | `src/shield/` | API Shield directory: centralized errorCatalogue (18 English categories, 3 personalities), shieldConfig, rateLimiters (global, auth, users, pipeline), payloadShield, securityLogger |
 | `src/middleware/requestIdMiddleware.js` | Request ID generator & X-Request-Id header propagator |
+| `src/modules/auth/systemSetup.model.js` | Singleton setup state (`developerProvisioned`, `superAdminProvisioned`, `developerKeyInvalidated`, OTP hash/expiry) |
+| `src/modules/developer/*` | Developer Console & Diagnostics module (`developer.routes.js`, `developer.controller.js`, `developerAuditLog.model.js`, `errorLogBuffer.js`) |
 
 ## `server/test/` (see testing.md)
 
@@ -116,7 +118,8 @@
 | `src/hooks/usePipelineMutations.js` | optimisticWithRevert stage/docs/create mutations |
 | `src/hooks/useStudentQueries.js` | STUDENT_KEYS factory + useStudents, useStudent, useUpdateStudent, useAddStudentNote |
 | `src/utils/optimistic.js` | Shared optimistic helper (Rule 13) |
-| `src/pages/*` | LoginPage (premium split-screen redesign; dev-gated quick login `section.login-dev-section`), DashboardPage, PipelinePage, Student360Page (directory & full profile view), Unauthorized, NotFound |
+| `src/pages/*` | LoginPage (premium split-screen redesign; dev-gated quick login `section.login-dev-section`), DashboardPage, PipelinePage, Student360Page (directory & full profile view), DeveloperConsolePage (`/developer`), Unauthorized, NotFound |
+| `src/utils/spinner.js` + `context/GlobalSpinnerContext.jsx` + `components/common/GlobalSpinner.jsx` | Global blocking ref-counted API spinner (`GET` auto-trigger + manual override) |
 | `src/styles/*` | variables/layout/components/dashboard/auth/pipeline/students CSS — brand tokens, zero hardcoded component colors; `auth.css` = login keyframes; `students.css` = responsive 360 layout, tabs, shimmer |
 | `src/assets/*` | Brand images (brand/heritage/modules/showcase); `heritage/vidhana-soudha.webp` = login hero watermark |
 

@@ -95,7 +95,11 @@ export function useAnimatedCaret({ inputRef, containerRef, measureRef, value }) 
 
   const updateCaretFromInput = useCallback(
     (target) => {
-      if (!target) return;
+      if (!target || document.activeElement !== target) {
+        setCaretOpacity(0);
+        setIsTyping(false);
+        return;
+      }
       const selectionStart = target.selectionStart;
       const selectionEnd = target.selectionEnd;
       const hasSelection =
@@ -199,11 +203,20 @@ export function useAnimatedCaret({ inputRef, containerRef, measureRef, value }) 
     };
   }, [inputRef, containerRef]);
 
+  const hideCaret = useCallback(() => {
+    if (idleTimerRef.current) {
+      clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+    setIsTyping(false);
+    setCaretOpacity(0);
+  }, []);
+
   return {
     caretX,
     caretOpacity,
     isTyping,
     updateCaret: updateCaretFromInput,
-    hideCaret: () => setCaretOpacity(0),
+    hideCaret,
   };
 }

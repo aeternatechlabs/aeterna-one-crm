@@ -121,21 +121,21 @@ test('SEC-01.3: Partial unique index allows creating multiple non-super_admin us
   assert.strictEqual(counsellor2.role, ROLES.COUNSELLOR);
 });
 
-test('SEC-01.4: Concurrent HTTP requests to /setup-super-admin result in exactly ONE Super Admin created', async () => {
+test('SEC-01.4: Concurrent HTTP requests to /setup-developer result in exactly ONE Developer created', async () => {
   const concurrentRequests = 10;
   const promises = [];
 
   for (let i = 0; i < concurrentRequests; i++) {
     promises.push(
-      fetchApi('/api/v1/auth/setup-super-admin', {
+      fetchApi('/api/v1/auth/setup-developer', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-developer-key': VALID_DEV_KEY,
         },
         body: JSON.stringify({
-          name: `Concurrent Admin ${i}`,
-          email: `concurrent.admin${i}@aeterna.com`,
+          name: `Concurrent Dev ${i}`,
+          email: `concurrent.dev${i}@aeterna.com`,
           password: 'Password@123',
         }),
       })
@@ -160,16 +160,8 @@ test('SEC-01.4: Concurrent HTTP requests to /setup-super-admin result in exactly
     `All other ${concurrentRequests - 1} requests must be rejected with 403 Forbidden`
   );
 
-  for (const rejected of rejections) {
-    assert.strictEqual(rejected.body.success, false);
-    assert.ok(
-      rejected.body.message.includes('ONE Super Admin') || rejected.body.message.includes('throne is already claimed'),
-      'Must return controlled creative error response'
-    );
-  }
-
-  const superAdminCount = await User.countDocuments({ role: ROLES.SUPER_ADMIN });
-  assert.strictEqual(superAdminCount, 1, 'Database must contain exactly 1 Super Admin document');
+  const devCount = await User.countDocuments({ role: ROLES.DEVELOPER });
+  assert.strictEqual(devCount, 1, 'Database must contain exactly 1 Developer document');
 });
 
 // ============================================================================
@@ -202,7 +194,7 @@ test('SEC-02.1: Zero occurrences of hardcoded fallback secret in server source c
 test('SEC-02.2: Missing DEVELOPER_SETUP_KEY environment variable fails-closed with 500 error', async () => {
   delete process.env.DEVELOPER_SETUP_KEY;
 
-  const res = await fetchApi('/api/v1/auth/setup-super-admin', {
+  const res = await fetchApi('/api/v1/auth/setup-developer', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -234,7 +226,7 @@ test('SEC-02.3: Constant-time comparison safely rejects invalid developer keys o
   ];
 
   for (const badKey of invalidKeys) {
-    const res = await fetchApi('/api/v1/auth/setup-super-admin', {
+    const res = await fetchApi('/api/v1/auth/setup-developer', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

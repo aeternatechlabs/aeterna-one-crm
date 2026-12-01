@@ -131,7 +131,7 @@ test('SEC-10.3: Super Admin setup rejects weak passwords (< 8 chars, missing cat
   ];
 
   for (const password of weakPasswords) {
-    const res = await fetchApi('/api/v1/auth/setup-super-admin', {
+    const res = await fetchApi('/api/v1/auth/setup-developer', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -151,7 +151,7 @@ test('SEC-10.3: Super Admin setup rejects weak passwords (< 8 chars, missing cat
 });
 
 test('SEC-10.4: Super Admin setup accepts strong password meeting all criteria', async () => {
-  const res = await fetchApi('/api/v1/auth/setup-super-admin', {
+  const res = await fetchApi('/api/v1/auth/setup-developer', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

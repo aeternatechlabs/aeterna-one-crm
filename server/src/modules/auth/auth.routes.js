@@ -5,7 +5,9 @@ const {
   getMe,
   logout,
   refresh,
-  setupSuperAdmin,
+  setupDeveloper,
+  requestSuperAdminOtp,
+  setupSuperAdminWithOtp,
   getPermissionsMatrix,
   checkPermission,
   forgotPassword,
@@ -21,10 +23,12 @@ const { ROLES } = require('../../config/constants');
 const { authLimiter, refreshLimiter } = require('../../shield');
 const router = express.Router();
 
-// One-Time Super Admin Initial Provisioning (Guarded by Developer Key & Single Super Admin rule)
-router.post('/setup-super-admin', authLimiter, setupSuperAdmin);
+// One-Time Initial Provisioning Flows
+router.post('/setup-developer', authLimiter, setupDeveloper);
+router.post('/request-super-admin-otp', authLimiter, protect, requireRole(ROLES.DEVELOPER), requestSuperAdminOtp);
+router.post('/setup-super-admin-otp', authLimiter, protect, requireRole(ROLES.DEVELOPER), setupSuperAdminWithOtp);
 
-// Public Authentication
+// Unified Authentication (Role resolved from DB)
 router.post('/login', authLimiter, loginValidator, validate, login);
 router.post('/forgot-password', authLimiter, forgotPassword);
 router.post('/verify-reset-otp', authLimiter, verifyResetOTP);

@@ -93,77 +93,12 @@ export const DashboardPage = () => {
   const [completionOutcome, setCompletionOutcome] = useState('');
   const [completionNotes, setCompletionNotes] = useState('');
 
-  // Interactive Task List state with full candidate metadata
-  const [tasks, setTasks] = useState([
-    {
-      id: 1,
-      text: 'Follow up with Rohan Sharma (UK Sept Intake)',
-      type: 'call_followup',
-      candidateName: 'Rohan Sharma',
-      candidateId: 'AET-BLR-2026-0001',
-      program: 'MSc Advanced Computer Science — Imperial College London',
-      time: '11:00 AM',
-      completed: false,
-      completedAt: null,
-      completionNotes: '',
-      outcome: '',
-      link: '/students/AET-BLR-2026-0001',
-      linkType: 'student',
-      actionLabel: 'Call Follow-up & CAS Verification',
-    },
-    {
-      id: 2,
-      text: 'Review SOP for Ananya Patel (Canada)',
-      type: 'sop_review',
-      candidateName: 'Ananya Patel',
-      candidateId: 'Pipeline Lead',
-      program: 'Global Full-time MBA — Rotman School of Management',
-      time: '12:30 PM',
-      completed: false,
-      completedAt: null,
-      completionNotes: '',
-      outcome: '',
-      link: '/pipeline',
-      linkType: 'pipeline',
-      actionLabel: 'SOP Review & Feedback',
-    },
-    {
-      id: 3,
-      text: 'Visa mock interview — Karthik Rao',
-      type: 'visa_mock',
-      candidateName: 'Karthik Rao',
-      candidateId: 'AET-BLR-2026-0002',
-      program: 'MSc Mechanical Engineering — TU Munich',
-      time: '03:00 PM',
-      completed: false,
-      completedAt: null,
-      completionNotes: '',
-      outcome: '',
-      link: '/students/AET-BLR-2026-0002',
-      linkType: 'student',
-      actionLabel: 'Conduct Visa Mock Interview',
-    },
-    {
-      id: 4,
-      text: 'Submit university application for Sneha Reddy',
-      type: 'application_submission',
-      candidateName: 'Sneha Reddy',
-      candidateId: 'Pipeline Lead',
-      program: 'MS Data Science & AI — National University of Singapore',
-      time: '04:30 PM',
-      completed: true,
-      completedAt: '10:15 AM',
-      completionNotes: 'Application verified and submitted via NUS portal. Reference: NUS-2026-APP-891',
-      outcome: 'Application Submitted to University Portal',
-      link: '/pipeline',
-      linkType: 'pipeline',
-      actionLabel: 'University Portal Submission',
-    },
-  ]);
+  // Interactive Task List state synced from backend summary (empty when DB has no tasks)
+  const [tasks, setTasks] = useState([]);
 
   // Synchronize tasks when backend dashboard summary loads
   useEffect(() => {
-    if (summary?.tasks && Array.isArray(summary.tasks) && summary.tasks.length > 0) {
+    if (Array.isArray(summary?.tasks)) {
       setTasks(summary.tasks);
     }
   }, [summary]);
@@ -227,16 +162,16 @@ export const DashboardPage = () => {
   const firstName = user?.name ? user.name.split(' ')[0] : 'Sachin';
   const activeBranchName = BRANCH_LABELS[selectedBranch] || BRANCH_LABELS[user?.branch] || 'Bengaluru (HQ)';
 
-  // Compute Lead Trend Dynamic Spline Chart Parameters
+  // Compute Lead Trend Dynamic Spline Chart Parameters (zero fallback when DB is empty)
   const trendData = summary?.leadTrend?.length
     ? summary.leadTrend
     : [
-        { label: 'Aug', count: 45 },
-        { label: 'Sep', count: 72 },
-        { label: 'Oct', count: 110 },
-        { label: 'Nov', count: 185 },
-        { label: 'Dec', count: 210 },
-        { label: 'Jan', count: 278 },
+        { label: 'Aug', count: 0 },
+        { label: 'Sep', count: 0 },
+        { label: 'Oct', count: 0 },
+        { label: 'Nov', count: 0 },
+        { label: 'Dec', count: 0 },
+        { label: 'Jan', count: 0 },
       ];
 
   const peakCount = Math.max(...trendData.map((d) => d.count), 1);

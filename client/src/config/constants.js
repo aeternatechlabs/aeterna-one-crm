@@ -4,6 +4,7 @@
 
 export const ROLES = {
   SUPER_ADMIN: 'super_admin',
+  DEVELOPER: 'developer',
   BRANCH_MANAGER: 'branch_manager',
   COUNSELLOR: 'counsellor',
   MARKETING: 'marketing',
@@ -12,6 +13,7 @@ export const ROLES = {
 
 export const ROLE_LABELS = {
   [ROLES.SUPER_ADMIN]: 'Founder / Super Admin',
+  [ROLES.DEVELOPER]: 'System Developer',
   [ROLES.BRANCH_MANAGER]: 'Branch Manager',
   [ROLES.COUNSELLOR]: 'Education Counsellor',
   [ROLES.MARKETING]: 'Marketing Lead',
@@ -207,6 +209,16 @@ export const NAV_ITEMS = [
     iconName: 'Settings',
     roles: [
       ROLES.SUPER_ADMIN,
+      ROLES.DEVELOPER,
+    ],
+  },
+  {
+    path: '/developer',
+    label: 'Developer Console',
+    icon: '🛠',
+    iconName: 'ShieldAlert',
+    roles: [
+      ROLES.DEVELOPER,
     ],
   },
 ];

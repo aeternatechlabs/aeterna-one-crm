@@ -140,11 +140,9 @@ describe('Day 60: Phase B4 Independent Verification & Release Gate', () => {
     assert.equal(verifyWebhookSignature('sha256=1234567890abcdef', rawBody, secret), false);
   });
 
-  test('60.1.7: emailAdapter executes in safe dry-run mode when live credentials are not set', async () => {
-    const originalUser = process.env.GMAIL_SMTP_USER;
-    const originalPass = process.env.GMAIL_SMTP_PASS;
-    delete process.env.GMAIL_SMTP_USER;
-    delete process.env.GMAIL_SMTP_PASS;
+  test('60.1.7: emailAdapter executes in safe dry-run mode when RESEND_API_KEY is not set', async () => {
+    const originalKey = process.env.RESEND_API_KEY;
+    delete process.env.RESEND_API_KEY;
 
     const result = await sendEmail({
       to: 'rohan.sharma@example.com',
@@ -153,11 +151,10 @@ describe('Day 60: Phase B4 Independent Verification & Release Gate', () => {
     });
 
     assert.equal(result.status, 'dry_run');
-    assert.equal(result.provider, 'gmail_sandbox_dry_run');
+    assert.equal(result.provider, 'development_dry_run');
     assert.ok(result.messageId.startsWith('dry_run_'));
 
-    if (originalUser) process.env.GMAIL_SMTP_USER = originalUser;
-    if (originalPass) process.env.GMAIL_SMTP_PASS = originalPass;
+    if (originalKey) process.env.RESEND_API_KEY = originalKey;
   });
 
   test('60.1.8: calculateExponentialBackoff produces deterministic retry intervals capped at 24h', () => {

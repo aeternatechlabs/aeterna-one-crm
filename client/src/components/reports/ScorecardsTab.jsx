@@ -110,20 +110,20 @@ export const ScorecardsTab = ({ scorecards, loading }) => {
             <tbody>
               {branches.map((b) => (
                 <tr key={b.branchId}>
-                  <td style={{ fontWeight: 800, color: 'var(--color-maroon-900)' }}>{b.branchName}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 700 }}>{b.metrics.totalLeads}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 700, color: '#2e7d32' }}>
+                  <td data-label="Branch" style={{ fontWeight: 800, color: 'var(--color-maroon-900)' }}>{b.branchName}</td>
+                  <td data-label="Leads" style={{ textAlign: 'right', fontWeight: 700 }}>{b.metrics.totalLeads}</td>
+                  <td data-label="Target %" style={{ textAlign: 'right', fontWeight: 700, color: '#2e7d32' }}>
                     {b.metrics.targetAchieved}%
                   </td>
-                  <td style={{ textAlign: 'right', fontWeight: 700 }}>{b.metrics.applications}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 700 }}>{b.metrics.visasApproved}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 800, color: 'var(--color-maroon-800)' }}>
+                  <td data-label="Applications" style={{ textAlign: 'right', fontWeight: 700 }}>{b.metrics.applications}</td>
+                  <td data-label="Visas Approved" style={{ textAlign: 'right', fontWeight: 700 }}>{b.metrics.visasApproved}</td>
+                  <td data-label="Enrolled" style={{ textAlign: 'right', fontWeight: 800, color: 'var(--color-maroon-800)' }}>
                     {b.metrics.enrolled}
                   </td>
-                  <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--color-gold-700)' }}>
+                  <td data-label="Conversion %" style={{ textAlign: 'right', fontWeight: 700, color: 'var(--color-gold-700)' }}>
                     {b.metrics.conversionRate}%
                   </td>
-                  <td style={{ textAlign: 'right', fontWeight: 700, color: '#2e7d32' }}>
+                  <td data-label="SLA Compliance" style={{ textAlign: 'right', fontWeight: 700, color: '#2e7d32' }}>
                     {b.metrics.slaComplianceRate}%
                   </td>
                 </tr>

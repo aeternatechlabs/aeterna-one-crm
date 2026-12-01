@@ -39,15 +39,15 @@ export const IntakeTrendsTab = ({ intakeTrends, loading }) => {
               {trends.length > 0 ? (
                 trends.map((t, idx) => (
                   <tr key={`${t.destination}-${t.intake}-${idx}`}>
-                    <td style={{ fontWeight: 800, color: 'var(--color-maroon-900)' }}>
+                    <td data-label="Country" style={{ fontWeight: 800, color: 'var(--color-maroon-900)' }}>
                       {t.destination}
                     </td>
-                    <td style={{ fontWeight: 700 }}>{t.intake}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{t.enquiries}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 800, color: 'var(--color-gold-700)' }}>
+                    <td data-label="Target Intake" style={{ fontWeight: 700 }}>{t.intake}</td>
+                    <td data-label="Inquiries" style={{ textAlign: 'right', fontWeight: 700 }}>{t.enquiries}</td>
+                    <td data-label="Projected (18%)" style={{ textAlign: 'right', fontWeight: 800, color: 'var(--color-gold-700)' }}>
                       ~{t.forecastEnrolled} students
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td data-label="Status" style={{ textAlign: 'right' }}>
                       <span
                         style={{
                           display: 'inline-block',

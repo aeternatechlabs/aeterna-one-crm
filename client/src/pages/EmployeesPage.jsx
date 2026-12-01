@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { ROLES, ROLE_LABELS, BRANCHES, BRANCH_LABELS } from '../config/constants';
 import { useEmployees, useEmployeeMutations } from '../hooks/useEmployeeQueries';
 import { Modal } from '../components/common/Modal';
@@ -113,6 +114,7 @@ export const EmployeesPage = () => {
 
   // Filters
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 350);
   const [branchFilter, setBranchFilter] = useState('all');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -123,13 +125,13 @@ export const EmployeesPage = () => {
   // Filter memoization for TanStack Query (Rule 12 & Rule 16)
   const filters = useMemo(() => {
     const f = { page, limit: 10, view: 'active' };
-    if (search.trim()) f.search = search.trim();
+    if (debouncedSearch.trim()) f.search = debouncedSearch.trim();
     if (branchFilter !== 'all') f.branch = branchFilter;
     if (roleFilter !== 'all') f.role = roleFilter;
     if (statusFilter !== 'all') f.employment_status = statusFilter;
     if (departmentFilter !== 'all') f.department = departmentFilter;
     return f;
-  }, [page, search, branchFilter, roleFilter, statusFilter, departmentFilter]);
+  }, [page, debouncedSearch, branchFilter, roleFilter, statusFilter, departmentFilter]);
 
   // Hook-driven query & mutation architecture (Rules 11, 12, 13, 14, 16)
   const {
@@ -166,7 +168,7 @@ export const EmployeesPage = () => {
   // Reset page when filters change
   useEffect(() => {
     setPage(1);
-  }, [search, branchFilter, roleFilter, statusFilter, departmentFilter]);
+  }, [debouncedSearch, branchFilter, roleFilter, statusFilter, departmentFilter]);
 
   // Open Create Modal
   const handleOpenCreate = () => {
@@ -240,14 +242,14 @@ export const EmployeesPage = () => {
       }
 
       if (editingEmployee) {
-        await updateStaffMember({ id: editingEmployee._id, data: payload });
-        toast.success(`Staff record for ${payload.first_name} ${payload.last_name} updated successfully!`);
+        const res = await updateStaffMember({ id: editingEmployee._id, data: payload });
+        toast.success(res?.data?.message || res?.message || `Staff record for ${payload.first_name} ${payload.last_name} updated successfully!`);
         setShowModal(false);
       } else {
         const res = await createStaffMember(payload);
         // Rule 11 Dual Access Pattern: res?.data?.credentials || res?.credentials || res?.data?.data?.credentials
         const creds = res?.data?.credentials || res?.credentials || res?.data?.data?.credentials;
-        toast.success(`Staff member ${payload.first_name} created successfully!`);
+        toast.success(res?.data?.message || res?.message || `Staff member ${payload.first_name} created successfully!`);
 
         if (creds) {
           setCreatedCredentials(creds);
@@ -256,7 +258,7 @@ export const EmployeesPage = () => {
         }
       }
     } catch (err) {
-      toast.error(err.friendlyMessage || err.message || 'Failed to save staff record');
+      toast.error(err?.friendlyMessage || err?.response?.data?.message || err?.message || 'Failed to save staff record');
     }
   };
 
@@ -269,11 +271,11 @@ export const EmployeesPage = () => {
       return;
     }
     try {
-      await trashStaffMember({ id: trashTarget._id, reason: deleteReason });
-      toast.success(`${trashTarget.first_name} moved to trash vault`);
+      const res = await trashStaffMember({ id: trashTarget._id, reason: deleteReason });
+      toast.success(res?.data?.message || res?.message || `${trashTarget.first_name} moved to trash vault`);
       setTrashTarget(null);
     } catch (err) {
-      toast.error(err.friendlyMessage || 'Failed to move to trash');
+      toast.error(err?.friendlyMessage || err?.response?.data?.message || err?.message || 'Failed to move to trash');
     }
   };
 
@@ -569,7 +571,7 @@ export const EmployeesPage = () => {
                   return (
                     <tr key={emp._id}>
                       {/* Name & Contact */}
-                      <td>
+                      <td data-label="Staff Member">
                         <div className="staff-member-cell">
                           <div className="staff-avatar-wrap">
                             <img
@@ -619,7 +621,7 @@ export const EmployeesPage = () => {
                       </td>
 
                       {/* Code Pill */}
-                      <td>
+                      <td data-label="Employee Code">
                         <span
                           className="staff-code-pill cursor-pointer"
                           onClick={() => handleCopy(emp.employee_code, `code-${emp._id}`)}
@@ -635,21 +637,21 @@ export const EmployeesPage = () => {
                       </td>
 
                       {/* Branch Pill */}
-                      <td>
+                      <td data-label="Branch">
                         <span className={`branch-pill branch-${emp.branch || 'bengaluru'}`}>
                           {BRANCH_LABELS[emp.branch] || emp.branch || 'Bengaluru'}
                         </span>
                       </td>
 
                       {/* Role Pill */}
-                      <td>
+                      <td data-label="System Role">
                         <span className={`role-pill role-${emp.role || 'counsellor'}`}>
                           {ROLE_LABELS[emp.role] || emp.role}
                         </span>
                       </td>
 
                       {/* Dept & Designation */}
-                      <td>
+                      <td data-label="Department">
                         <div className="flex flex-col gap-0.5">
                           <span className="font-semibold text-xs text-neutral-800">{emp.designation}</span>
                           <span className="text-[11px] text-neutral-500">{emp.department}</span>
@@ -657,7 +659,7 @@ export const EmployeesPage = () => {
                       </td>
 
                       {/* Employment Status Badge */}
-                      <td>
+                      <td data-label="Status">
                         <span className={`status-pill status-${emp.employment_status || 'Active'}`}>
                           <span className="status-dot" />
                           <span>{emp.employment_status || 'Active'}</span>
@@ -665,7 +667,7 @@ export const EmployeesPage = () => {
                       </td>
 
                       {/* Actions: Edit and Move to Trash */}
-                      <td>
+                      <td data-label="Actions">
                         <div className="staff-row-actions justify-end">
                           <button
                             type="button"

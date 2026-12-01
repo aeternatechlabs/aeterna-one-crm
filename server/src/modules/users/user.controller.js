@@ -1,6 +1,21 @@
 const User = require('./user.model');
 const { asyncHandler, ApiError, ApiResponse, paginate } = require('../../utils/devilWrapper');
-const { ROLES } = require('../../config/constants');
+const { ROLES, BRANCHES } = require('../../config/constants');
+
+const ROLE_SHORT_LABELS = {
+  [ROLES.SUPER_ADMIN]: 'Super Admin',
+  [ROLES.BRANCH_MANAGER]: 'Branch Manager',
+  [ROLES.COUNSELLOR]: 'Counsellor',
+  [ROLES.MARKETING]: 'Marketing',
+  [ROLES.APPLICATION_OFFICER]: 'Application Officer',
+};
+
+const BRANCH_SHORT_LABELS = {
+  [BRANCHES.BENGALURU]: 'Bengaluru',
+  [BRANCHES.MYSURU]: 'Mysuru',
+  [BRANCHES.BELAGAVI]: 'Belagavi',
+  [BRANCHES.ALL]: 'All Branches',
+};
 
 /**
  * List users (Staff Directory)
@@ -126,6 +141,77 @@ const getUsers = asyncHandler(async (req, res) => {
   );
 });
 
+/**
+ * Lightweight User Options for Select Dropdowns
+ * GET /api/v1/users/options
+ * Returns only { _id, label } ("Name — Role (Branch)") in batches of 20.
+ */
+const getUserSelectOptions = asyncHandler(async (req, res) => {
+  const { page = 1, limit = 20, branch, role, search = '' } = req.query;
+
+  const query = { isActive: true };
+
+  if (req.branchScope && req.branchScope !== BRANCHES.ALL) {
+    query.branch = req.branchScope;
+  } else if (branch && branch !== BRANCHES.ALL) {
+    query.branch = branch;
+  }
+
+  if (role) {
+    query.role = role;
+  }
+
+  if (search && search.trim()) {
+    const term = search.trim();
+    if (term.length > 50) {
+      throw new ApiError(400, 'Search query cannot exceed 50 characters.');
+    }
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    query.name = { $regex: escaped, $options: 'i' };
+  }
+
+  const parsedLimit = parseInt(limit, 10);
+  const safeLimit = isNaN(parsedLimit) || parsedLimit <= 0 ? 20 : Math.min(parsedLimit, 20);
+
+  const parsedPage = parseInt(page, 10);
+  const safePage = isNaN(parsedPage) || parsedPage <= 0 ? 1 : parsedPage;
+  const skip = (safePage - 1) * safeLimit;
+
+  const [users, total] = await Promise.all([
+    User.find(query)
+      .select('_id name role branch')
+      .sort({ name: 1, _id: 1 })
+      .skip(skip)
+      .limit(safeLimit)
+      .lean(),
+    User.countDocuments(query),
+  ]);
+
+  const totalPages = Math.ceil(total / safeLimit) || 1;
+  const options = users.map((u) => {
+    const roleLabel = ROLE_SHORT_LABELS[u.role] || u.role || 'Staff';
+    const branchLabel = BRANCH_SHORT_LABELS[u.branch] || u.branch || '';
+    return {
+      _id: String(u._id),
+      label: branchLabel ? `${u.name} — ${roleLabel} (${branchLabel})` : `${u.name} — ${roleLabel}`,
+    };
+  });
+
+  res.status(200).json(
+    new ApiResponse(200, {
+      options,
+      pagination: {
+        page: safePage,
+        limit: safeLimit,
+        total,
+        totalPages,
+        hasMore: safePage < totalPages,
+      },
+    })
+  );
+});
+
 module.exports = {
   getUsers,
+  getUserSelectOptions,
 };

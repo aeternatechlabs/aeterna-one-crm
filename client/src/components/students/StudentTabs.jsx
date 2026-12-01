@@ -148,11 +148,11 @@ export const StudentTabs = ({ student, userRole, onAddNote }) => {
                     <tbody>
                       {student.academics.records.map((rec, i) => (
                         <tr key={i}>
-                          <td className="font-semibold capitalize">{rec.level}</td>
-                          <td>{rec.institution || '—'}</td>
-                          <td>{rec.boardOrUniversity || '—'}</td>
-                          <td>{rec.yearOfPassing || '—'}</td>
-                          <td><Badge variant="primary">{rec.score || '—'}</Badge></td>
+                          <td data-label="Level" className="font-semibold capitalize">{rec.level}</td>
+                          <td data-label="Institution">{rec.institution || '—'}</td>
+                          <td data-label="Board / Univ">{rec.boardOrUniversity || '—'}</td>
+                          <td data-label="Passing Year">{rec.yearOfPassing || '—'}</td>
+                          <td data-label="Score"><Badge variant="primary">{rec.score || '—'}</Badge></td>
                         </tr>
                       ))}
                     </tbody>

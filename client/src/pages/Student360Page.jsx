@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useStudents, useStudent, useAddStudentNote } from '../hooks/useStudentQueries';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { StudentHeader } from '../components/students/StudentHeader';
 import { StudentKeyFacts } from '../components/students/StudentKeyFacts';
 import { StudentTabs } from '../components/students/StudentTabs';
@@ -22,6 +23,7 @@ export const Student360Page = () => {
   // Selected student state for split or detailed view
   const [selectedStudentId, setSelectedStudentId] = useState(routeStudentId || null);
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebouncedValue(searchTerm, 350);
   const [selectedBranch, setSelectedBranch] = useState(
     user?.role === ROLES.SUPER_ADMIN ? 'all' : user?.branch || 'bengaluru'
   );
@@ -36,11 +38,15 @@ export const Student360Page = () => {
     }
   }, [routeStudentId]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
+
   // Query directory list
   const listFilters = {
     branch: selectedBranch,
     status: selectedStatus !== 'all' ? selectedStatus : undefined,
-    search: searchTerm || undefined,
+    search: debouncedSearch.trim() || undefined,
     page,
     limit: 12,
   };
@@ -81,15 +87,15 @@ export const Student360Page = () => {
   const handleNoteSubmit = async (noteData) => {
     if (!selectedStudentId) return;
     try {
-      await addNoteMutation.mutateAsync({
+      const res = await addNoteMutation.mutateAsync({
         id: selectedStudentId,
         noteData,
       });
-      toast.success('Consultation note added successfully');
+      toast.success(res?.data?.message || res?.message || 'Consultation note added successfully');
       setIsNoteModalOpen(false);
       refetchDetail();
     } catch (err) {
-      toast.error(err?.friendlyMessage || 'Failed to add note');
+      toast.error(err?.friendlyMessage || err?.response?.data?.message || 'Failed to add note');
     }
   };
 
@@ -180,7 +186,6 @@ export const Student360Page = () => {
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
-                    setPage(1);
                   }}
                   aria-label="Search student profiles"
                 />
