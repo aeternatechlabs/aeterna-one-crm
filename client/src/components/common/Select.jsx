@@ -24,6 +24,9 @@ export const Select = ({
   align = 'left', // 'left' | 'right'
   placement = 'auto', // 'auto' | 'bottom' | 'top'
   icon = null,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore = null,
   id,
   ...props
 }) => {
@@ -193,6 +196,17 @@ export const Select = ({
     }
   }, [activeIndex, isOpen]);
 
+  const handleListScroll = useCallback(
+    (e) => {
+      if (!hasMore || isLoadingMore || typeof onLoadMore !== 'function') return;
+      const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
+      if (scrollHeight > 0 && (scrollTop + clientHeight) / scrollHeight >= 0.8) {
+        onLoadMore();
+      }
+    },
+    [hasMore, isLoadingMore, onLoadMore]
+  );
+
   // Variant classes mapping
   const variantClass =
     variant === 'compact'
@@ -263,6 +277,7 @@ export const Select = ({
         {isOpen && (
           <ul
             ref={listRef}
+            onScroll={handleListScroll}
             className={`select-dropdown-menu ${
               actualPlacement === 'top'
                 ? 'select-dropdown-top'

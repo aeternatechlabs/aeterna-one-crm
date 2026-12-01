@@ -90,6 +90,12 @@ export const TaskCard = ({
           <span>Due: {new Date(task.dueDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
           <span>•</span>
           <span>{new Date(task.dueDate).toLocaleDateString([], { month: 'short', day: 'numeric' })}</span>
+          {task.assignedToName && (
+            <>
+              <span>•</span>
+              <span>Assigned: <strong>{task.assignedToName}</strong></span>
+            </>
+          )}
         </div>
 
         <div className="task-smart-actions-group">

@@ -2,6 +2,7 @@ const { getEmailProvider } = require('./email.factory');
 const { getResendConfigSummary } = require('./providers/resend.provider');
 const { renderPasswordResetEmail } = require('./templates/password-reset.template');
 const { renderOtpEmail } = require('./templates/otp.template');
+const { renderSuperAdminProvisioningEmail } = require('./templates/super-admin-provisioning.template');
 const { renderEmployeeOnboardingEmail } = require('./templates/employee-onboarding.template');
 const { renderNotificationEmail } = require('./templates/notification.template');
 
@@ -85,6 +86,40 @@ async function send2FAOTP(toEmail, otp, recipientName, purpose = 'Two-Factor Aut
   });
 }
 
+async function sendSuperAdminProvisioningOTP({
+  toEmail,
+  otp,
+  recipientName = 'Developer',
+  targetName = '',
+  targetEmail = '',
+}) {
+  if (process.env.NODE_ENV !== 'production') {
+    _lastDispatchedEmailForTesting = {
+      to: toEmail,
+      otp,
+      recipientName,
+      targetName,
+      targetEmail,
+      type: 'super_admin_provisioning_otp',
+      timestamp: Date.now(),
+    };
+  }
+
+  const html = renderSuperAdminProvisioningEmail({
+    otp,
+    name: recipientName,
+    targetName,
+    targetEmail,
+    expiryMinutes: 10,
+  });
+
+  return sendEmail({
+    to: toEmail,
+    subject: 'Super Admin Account Creation Verification OTP — Aeterna One CRM',
+    html,
+  });
+}
+
 async function sendEmployeeOnboardingEmail({ toEmail, recipientName, tempPassword, role, branch, employeeCode }) {
   if (process.env.NODE_ENV === 'test') {
     _lastDispatchedEmailForTesting = {
@@ -150,6 +185,7 @@ async function testEmailConnection() {
 module.exports = {
   sendEmail,
   sendPasswordResetOTP,
+  sendSuperAdminProvisioningOTP,
   send2FAOTP,
   sendEmployeeOnboardingEmail,
   sendNotificationEmail,

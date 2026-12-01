@@ -138,25 +138,6 @@ function isOriginAllowed(origin) {
     return true;
   }
 
-  // 3. Verified project-specific Vercel preview domains
-  // Allows preview domains only if ALLOW_VERCEL_PREVIEWS !== 'false' and origin is HTTPS
-  const allowVercelPreviews = process.env.ALLOW_VERCEL_PREVIEWS !== 'false';
-  if (allowVercelPreviews && parsed.protocol === 'https:') {
-    const projectName = (process.env.VERCEL_PROJECT_NAME || 'aeterna-one-crm').toLowerCase().trim();
-    const hostname = parsed.hostname.toLowerCase();
-
-    // Strict hostname verification: must end with .vercel.app
-    if (hostname.endsWith('.vercel.app')) {
-      const subdomains = hostname.slice(0, -'.vercel.app'.length);
-      // Valid patterns:
-      // - Exactly the project name: "aeterna-one-crm"
-      // - Project preview deployment: "aeterna-one-crm-<branch-or-hash>" (alphanumeric and hyphens only)
-      if (subdomains === projectName || (subdomains.startsWith(`${projectName}-`) && /^[a-z0-9-]+$/.test(subdomains))) {
-        return true;
-      }
-    }
-  }
-
   return false;
 }
 

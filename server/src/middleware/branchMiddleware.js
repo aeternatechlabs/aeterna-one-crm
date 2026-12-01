@@ -15,8 +15,8 @@ const requireBranchAccess = (branchParamName = 'branch') => {
     const userRole = req.user.role;
     const userBranch = req.user.branch;
 
-    // Super admin or global role has unrestricted branch access
-    if (userRole === ROLES.SUPER_ADMIN || userBranch === BRANCHES.ALL) {
+    // Super admin, developer, or global role has unrestricted branch inspection access
+    if (userRole === ROLES.SUPER_ADMIN || userRole === ROLES.DEVELOPER || userBranch === BRANCHES.ALL) {
       // Allow optional filtering by branch via query, params, or header
       const rawScope = req.query[branchParamName] || req.params[branchParamName] || req.headers['x-branch'] || null;
       req.branchScope =

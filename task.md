@@ -1421,3 +1421,79 @@ Every feature must satisfy all applicable checks before it is marked complete:
   - [x] Google Mail integration suite: `server/test/google-mail-integration.test.js` (**6/6 tests PASS**).
   - [x] R2 & Email engine suite: `server/test/r2-brevo-integrations.test.js` (**12/12 tests PASS**).
   - [x] Client Vite production build: clean build with 0 errors.
+
+---
+
+<a id="developer-diagnostics"></a>
+
+## 🛠 Developer Access & System Diagnostics — Implementation Plan
+
+> **Objective:** Introduce a separate `developer` account and Developer Console to inspect CRM modules, view sanitized error logs, run one-click diagnostics, and perform isolated functional testing without compromising production business data.  
+> **Rules & Constraints:** Follows `RULES.md` (Rules 1–32) and Ponytail minimal-viable engineering (reuse existing auth, RBAC, `ApiResponse`, `ApiError`, `email.service`, `node:test`, and shared UI components).
+
+### Phase 1: Architecture Analysis & Planning
+- **Status:** `Completed`
+- **Dependencies:** Existing `auth`, `users`, `roles.js`, `branchMiddleware`, `errorHandlerMiddleware`, `health`
+- **Tasks:**
+  - [x] Analyze existing authentication (`auth.controller.js`, `authMiddleware.js`, `tokenTracker.js`, `User` model).
+  - [x] Define `ROLES.DEVELOPER = 'developer'` separation from `ROLES.SUPER_ADMIN`.
+  - [x] Design one-time Developer Key provisioning + OTP-verified Super Admin provisioning + permanent key invalidation (`SystemState` / `SetupState`).
+  - [x] Define read-only inspection & production-data protection rules (block business mutations, financial edits, and role/permission changes for `developer`).
+- **Acceptance Criteria:** Architecture aligns 100% with existing JWT/RBAC/branch middleware without breaking Super Admin or staff flows.
+- **Testing Requirements:** Verified against existing auth & RBAC structure.
+
+### Phase 2: Secure Account Setup
+- **Status:** `Completed`
+- **Dependencies:** Phase 1, `SystemSetup` state model, `email.service.js`
+- **Tasks:**
+  - [x] Added `SystemSetup` model (`server/src/modules/auth/systemSetup.model.js`).
+  - [x] Implemented `POST /api/v1/auth/setup-developer` with timing-safe `DEVELOPER_SETUP_KEY` validation.
+  - [x] Implemented `POST /api/v1/auth/request-super-admin-otp` & `POST /api/v1/auth/setup-super-admin-otp` with bcrypt-hashed 6-digit OTP & permanent Developer Key invalidation.
+  - [x] Guarded `/setup-super-admin` against invalidated keys.
+
+### Phase 3: Developer Authentication & RBAC
+- **Status:** `Completed`
+- **Dependencies:** Phase 2, `constants.js`, `roles.js`, `branchMiddleware.js`, `client/src/config/roles.js`
+- **Tasks:**
+  - [x] Added `ROLES.DEVELOPER = 'developer'` to backend & frontend `constants.js` and `roles.js`.
+  - [x] Implemented separate `POST /api/v1/auth/developer-login` and frontend `/developer/login` (`DeveloperLoginPage.jsx`).
+  - [x] Granted `developer` cross-branch read inspection in `branchMiddleware.js` and enforced read-only write-blocking in `authMiddleware.js` (`403` on business/role/settings mutations).
+  - [x] Added `/developer` route and `Developer Console` sidebar item.
+
+### Phase 4: Developer Console
+- **Status:** `Completed`
+- **Dependencies:** Phase 3, `errorHandlerMiddleware.js`, `health.controller.js`
+- **Tasks:**
+  - [x] Added sanitized `errorLogBuffer.js` wired into `errorHandlerMiddleware.js`.
+  - [x] Implemented `/api/v1/developer/*` endpoints (`health`, `error-logs`, `integrations`, `activity`).
+  - [x] Built `DeveloperConsolePage.jsx` (`/developer`) with System Health, Error Logs, API & Integrations, Feature Testing, and Activity History tabs.
+
+### Phase 5: One-Click Run Diagnostics
+- **Status:** `Completed`
+- **Dependencies:** Phase 4
+- **Tasks:**
+  - [x] Implemented `POST /api/v1/developer/diagnostics/run` checking all 10 required modules (Auth/JWT, Leads, Admissions, Student 360, Storage, Email, MongoDB, RBAC, Dashboard APIs, Branch Config).
+  - [x] Displayed summary + per-module Passed/Failed status, error details, duration, and timestamp in `DeveloperConsolePage.jsx`.
+
+### Phase 6: Manual Testing
+- **Status:** `Completed`
+- **Dependencies:** Phase 3, Phase 4
+- **Tasks:**
+  - [x] Enabled read-only cross-branch inspection across CRM module routes for `developer`.
+  - [x] Implemented `POST /api/v1/developer/feature-tests/run` for isolated synthetic functional tests (`jwt_roundtrip`, `rbac_isolation`, `sla_engine`, `email_validation`).
+
+### Phase 7: Security & Audit
+- **Status:** `Completed`
+- **Dependencies:** Phase 2–6
+- **Tasks:**
+  - [x] Created `DeveloperAuditLog` model recording logins, diagnostics, inspections, and feature tests.
+  - [x] Enforced secret/token/URI redaction in `errorLogBuffer.js` and `developer.controller.js`.
+  - [x] Secured `/api/v1/developer/*` with `protect` + `requireRole(ROLES.DEVELOPER)`.
+
+### Phase 8: Testing & Verification
+- **Status:** `Completed`
+- **Dependencies:** Phases 1–7
+- **Tasks:**
+  - [x] Added `server/test/developer-diagnostics.test.js` (8/8 tests PASS).
+  - [x] Verified `server/test/rbac-roles-access.test.js` (14/14 tests PASS — total 22/22 backend tests PASS).
+  - [x] Verified `client` Vite production build (`✓ built in 5.71s`, 0 errors).

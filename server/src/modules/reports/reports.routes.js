@@ -21,38 +21,38 @@ const router = express.Router();
 router.use(protect);
 router.use(requireBranchAccess());
 
-// Executive overview (Super Admin & Branch Manager)
+// Executive overview (Super Admin, Branch Manager & Developer read-only)
 router.get(
   '/overview',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.DEVELOPER),
   getOverview
 );
 
 // Branch comparative scorecards
 router.get(
   '/branch-scorecards',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.DEVELOPER),
   getBranchScorecards
 );
 
 // 16-Stage Admissions Funnel
 router.get(
   '/funnel',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.DEVELOPER),
   getFunnel
 );
 
 // Counsellor Performance & Velocity
 router.get(
   '/counsellor-performance',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.DEVELOPER),
   getCounsellorPerformance
 );
 
 // Intake Trends & Destination Forecasts
 router.get(
   '/intake-trends',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.DEVELOPER),
   getIntakeTrends
 );
 

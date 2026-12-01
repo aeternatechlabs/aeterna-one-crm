@@ -94,6 +94,7 @@ export const useUpdateStudentStage = () => {
       }
 
       const rawMsg =
+        err?.friendlyMessage ||
         err?.response?.data?.message ||
         err?.message ||
         'Stage transition rejected by server.';
@@ -123,7 +124,9 @@ export const useUpdateStudentStage = () => {
         PIPELINE_STAGE_LABELS[variables.newStage] || variables.newStage;
 
       toast.success(
-        `${variables.studentName || 'Student'} successfully moved to ${stageName}`,
+        response?.data?.message ||
+          response?.message ||
+          `${variables.studentName || 'Student'} successfully moved to ${stageName}`,
         {
           id: context?.toastId,
         }
@@ -167,7 +170,9 @@ export const useToggleDocumentVerification = () => {
         });
       }
       toast.error(
-        err?.response?.data?.message || 'Failed to update document verification status',
+        err?.friendlyMessage ||
+          err?.response?.data?.message ||
+          'Failed to update document verification status',
         { id: context?.toastId }
       );
     },
@@ -175,7 +180,9 @@ export const useToggleDocumentVerification = () => {
     onSuccess: (response, variables, context) => {
       const statusLabel = context?.documentsVerified ? 'Verified' : 'Pending';
       toast.success(
-        `Documents marked as ${statusLabel} for ${context?.studentName || 'student'}`,
+        response?.data?.message ||
+          response?.message ||
+          `Documents marked as ${statusLabel} for ${context?.studentName || 'student'}`,
         { id: context?.toastId }
       );
     },
@@ -215,11 +222,13 @@ export const useCreateStudent = () => {
           return oldData;
         });
       }
-      toast.success('New student enquiry registered in pipeline');
+      toast.success(response?.data?.message || response?.message || 'New student enquiry registered in pipeline');
     },
     onError: (err) => {
       toast.error(
-        err?.response?.data?.message || 'Failed to register student enquiry'
+        err?.friendlyMessage ||
+          err?.response?.data?.message ||
+          'Failed to register student enquiry'
       );
     },
   });

@@ -189,11 +189,11 @@ export const SettingsPage = () => {
     setConnectingResend(true);
     try {
       const res = await settingsService.connectResend(resendForm);
-      toast.success(res?.message || 'Resend email service configured successfully!');
+      toast.success(res?.data?.message || res?.message || 'Resend email service configured successfully!');
       setShowResendModal(false);
       fetchIntegrations();
     } catch (err) {
-      toast.error(err?.message || 'Failed to configure Resend email service');
+      toast.error(err?.friendlyMessage || err?.response?.data?.message || err?.message || 'Failed to configure Resend email service');
     } finally {
       setConnectingResend(false);
     }
@@ -206,10 +206,10 @@ export const SettingsPage = () => {
     setDisconnectingResend(true);
     try {
       const res = await settingsService.disconnectResend();
-      toast.success(res?.message || 'Resend email disconnected');
+      toast.success(res?.data?.message || res?.message || 'Resend email disconnected');
       fetchIntegrations();
     } catch (err) {
-      toast.error(err?.message || 'Failed to disconnect Resend');
+      toast.error(err?.friendlyMessage || err?.response?.data?.message || err?.message || 'Failed to disconnect Resend');
     } finally {
       setDisconnectingResend(false);
     }
@@ -682,6 +682,7 @@ export const SettingsPage = () => {
                     <tr key={`${resource}-${action}`}>
                       {idx === 0 ? (
                         <td
+                          data-label="Resource"
                           rowSpan={Object.keys(actions).length}
                           style={{
                             fontWeight: 800,
@@ -694,10 +695,10 @@ export const SettingsPage = () => {
                           {resource.toUpperCase()}
                         </td>
                       ) : null}
-                      <td>
+                      <td data-label="Action">
                         <span className="action-badge-pill">{action}</span>
                       </td>
-                      <td>
+                      <td data-label="Super Admin">
                         {allowedRoles.includes(ROLES.SUPER_ADMIN) ? (
                           <span className="matrix-check">
                             <CheckCircle size={14} /> Allowed
@@ -708,7 +709,7 @@ export const SettingsPage = () => {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Branch Manager">
                         {allowedRoles.includes(ROLES.BRANCH_MANAGER) ? (
                           <span className="matrix-check">
                             <CheckCircle size={14} /> Allowed
@@ -719,7 +720,7 @@ export const SettingsPage = () => {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Counsellor">
                         {allowedRoles.includes(ROLES.COUNSELLOR) ? (
                           <span className="matrix-check">
                             <CheckCircle size={14} /> Allowed
@@ -730,7 +731,7 @@ export const SettingsPage = () => {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="App Officer">
                         {allowedRoles.includes(ROLES.APPLICATION_OFFICER) ? (
                           <span className="matrix-check">
                             <CheckCircle size={14} /> Allowed
@@ -741,7 +742,7 @@ export const SettingsPage = () => {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Marketing">
                         {allowedRoles.includes(ROLES.MARKETING) ? (
                           <span className="matrix-check">
                             <CheckCircle size={14} /> Allowed

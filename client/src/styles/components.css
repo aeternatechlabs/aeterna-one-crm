@@ -81,6 +81,36 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.input-field.has-password-toggle {
+  padding-right: 38px;
+}
+
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
+.input-password-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  background: transparent;
+  color: #9c8272;
+  cursor: pointer;
+  z-index: 3;
+  transition: color 0.15s ease;
+}
+
+.input-password-toggle:hover {
+  color: #5a0c1e;
+}
+
 .input-measure-span {
   position: absolute;
   top: 0;
@@ -99,22 +129,30 @@
   background-color: var(--color-gold-500, #caa050);
   border-radius: 1px;
   pointer-events: none;
+  visibility: hidden;
   opacity: 0;
   transition: transform 90ms cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 150ms ease;
   will-change: transform;
   z-index: 2;
 }
 
+input:focus~.animated-caret {
+  visibility: visible;
+}
+
 @keyframes caret-blink {
-  0%, 100% {
+
+  0%,
+  100% {
     opacity: 1;
   }
+
   50% {
     opacity: 0;
   }
 }
 
-.animated-caret.blinking {
+input:focus~.animated-caret.blinking {
   animation: caret-blink 1.05s ease-in-out infinite;
 }
 
@@ -515,6 +553,7 @@
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -525,6 +564,7 @@
     opacity: 0;
     transform: translateY(8px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -541,6 +581,7 @@
     opacity: 0;
     transform: translateY(-4px) scale(0.98);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -658,6 +699,7 @@
     opacity: 0;
     transform: translateY(4px) scale(0.98);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -816,4 +858,225 @@
 .select-pill .select-trigger:hover {
   background: var(--color-bg-surface);
   border-color: var(--color-gold-400);
+}
+
+/* ==========================================================================
+   Shared Modal & Page Form Controls
+   ========================================================================== */
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.form-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.form-field-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-primary, #2d0d15);
+  letter-spacing: 0.2px;
+}
+
+.form-field-required {
+  color: #dc2626;
+  font-weight: 800;
+  margin-left: 2px;
+}
+
+.form-field-hint {
+  font-size: 11px;
+  color: var(--color-text-muted, #8c6e76);
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.form-input-control,
+.form-select-control {
+  width: 100%;
+  height: 42px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--color-border-default, #e8d7c4);
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary, #2d0d15);
+  outline: none;
+  transition: all 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+textarea.form-input-control {
+  height: auto;
+  min-height: 88px;
+  padding: 10px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+select.form-input-control,
+select.form-select-control {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23680b22' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 14px;
+  padding-right: 38px;
+  cursor: pointer;
+}
+
+.form-input-control::placeholder,
+.form-select-control::placeholder {
+  color: #9ca3af;
+  font-weight: 400;
+}
+
+.form-input-control:hover,
+.form-select-control:hover {
+  border-color: var(--color-gold-400, #f3c669);
+}
+
+.form-input-control:focus,
+.form-select-control:focus,
+select.form-input-control:focus,
+select.form-select-control:focus {
+  border-color: var(--color-maroon-800, #680b22) !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(104, 11, 34, 0.12) !important;
+  outline: none !important;
+}
+
+@media (max-width: 768px) {
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  /* Mobile Card View for All Data Tables (Desktop remains standard table) */
+  .leads-table-responsive,
+  .employees-table-responsive,
+  .reports-table-wrap,
+  .records-table-container,
+  .matrix-table-wrap {
+    overflow-x: visible !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  .leads-table,
+  .employees-table,
+  .reports-table,
+  .data-table,
+  .matrix-table {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+    border-collapse: separate;
+  }
+
+  .leads-table thead,
+  .employees-table thead,
+  .reports-table thead,
+  .data-table thead,
+  .matrix-table thead {
+    display: none;
+  }
+
+  .leads-table tbody,
+  .employees-table tbody,
+  .reports-table tbody,
+  .data-table tbody,
+  .matrix-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .leads-table tbody tr,
+  .employees-table tbody tr,
+  .reports-table tbody tr,
+  .data-table tbody tr,
+  .matrix-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid var(--color-border-subtle, #f3e6d8);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 2px 8px rgba(45, 13, 21, 0.05);
+    box-sizing: border-box;
+  }
+
+  .leads-table tbody td,
+  .employees-table tbody td,
+  .reports-table tbody td,
+  .data-table tbody td,
+  .matrix-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 6px 0 !important;
+    border-bottom: 1px dashed rgba(232, 215, 196, 0.7) !important;
+    text-align: right !important;
+    box-sizing: border-box;
+  }
+
+  .leads-table tbody td:last-child,
+  .employees-table tbody td:last-child,
+  .reports-table tbody td:last-child,
+  .data-table tbody td:last-child,
+  .matrix-table tbody td:last-child {
+    border-bottom: none !important;
+    padding-bottom: 0 !important;
+  }
+
+  .leads-table tbody td[data-label]::before,
+  .employees-table tbody td[data-label]::before,
+  .reports-table tbody td[data-label]::before,
+  .data-table tbody td[data-label]::before,
+  .matrix-table tbody td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--color-text-muted, #8c6e76);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .leads-table tbody td[colspan],
+  .employees-table tbody td[colspan],
+  .reports-table tbody td[colspan],
+  .data-table tbody td[colspan],
+  .matrix-table tbody td[colspan] {
+    justify-content: center;
+    text-align: center !important;
+  }
+
+  .leads-table tbody td[colspan]::before,
+  .employees-table tbody td[colspan]::before,
+  .reports-table tbody td[colspan]::before,
+  .data-table tbody td[colspan]::before,
+  .matrix-table tbody td[colspan]::before {
+    display: none;
+  }
 }

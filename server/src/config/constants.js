@@ -4,6 +4,7 @@
 
 const ROLES = {
   SUPER_ADMIN: 'super_admin',
+  DEVELOPER: 'developer',
   BRANCH_MANAGER: 'branch_manager',
   COUNSELLOR: 'counsellor',
   MARKETING: 'marketing',

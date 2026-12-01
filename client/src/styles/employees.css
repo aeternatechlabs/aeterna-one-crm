@@ -1111,96 +1111,8 @@
   border: 1px solid var(--color-gold-200, #fde68a);
 }
 
-/* Grid Layouts */
-.form-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
-}
-
-/* Field Group & Labels */
-.form-field-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-}
-
-.form-field-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--color-text-primary, #2d0d15);
-  letter-spacing: 0.2px;
-}
-
-.form-field-required {
-  color: #dc2626;
-  font-weight: 800;
-  margin-left: 2px;
-}
-
-.form-field-hint {
-  font-size: 11px;
-  color: var(--color-text-muted, #8c6e76);
-  font-weight: 500;
-  margin-top: 2px;
-}
-
-/* Premium Input & Select Controls */
-.form-input-control,
-.form-select-control {
-  width: 100%;
-  height: 42px;
-  padding: 8px 14px;
-  border-radius: 10px;
-  border: 1.5px solid var(--color-border-default, #e8d7c4);
-  background: #ffffff;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-primary, #2d0d15);
-  outline: none;
-  transition: all 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-  font-family: inherit;
-  box-sizing: border-box;
-}
-
-/* Custom styled Select dropdown */
-select.form-input-control,
-select.form-select-control {
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23680b22' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-  background-repeat: no-repeat;
-  background-position: right 14px center;
-  background-size: 14px;
-  padding-right: 38px;
-  cursor: pointer;
-}
-
-.form-input-control::placeholder,
-.form-select-control::placeholder {
-  color: #9ca3af;
-  font-weight: 400;
-}
-
-.form-input-control:hover,
-.form-select-control:hover {
-  border-color: var(--color-gold-400, #f3c669);
-}
-
-.form-input-control:focus,
-.form-select-control:focus,
-select.form-input-control:focus,
-select.form-select-control:focus {
-  border-color: var(--color-maroon-800, #680b22) !important;
-  background: #ffffff !important;
-  box-shadow: 0 0 0 3px rgba(104, 11, 34, 0.12) !important;
-  outline: none !important;
-}
+/* Shared .form-grid-2, .form-field-*, and .form-input-control / .form-select-control
+   rules now live globally in styles/components.css */
 
 /* Password Field Wrapper */
 .form-password-wrapper {
@@ -1321,9 +1233,6 @@ select.form-select-control:focus {
   .employees-hero {
     flex-direction: column;
     align-items: flex-start;
-  }
-  .form-grid-2 {
-    grid-template-columns: 1fr;
   }
   .employees-search-row {
     flex-direction: column;

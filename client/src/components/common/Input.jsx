@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAnimatedCaret } from '../../hooks/useAnimatedCaret';
 
 export const Input = ({
@@ -27,8 +28,11 @@ export const Input = ({
   const describedBy = errorId || helperId || undefined;
 
   const [internalValue, setInternalValue] = useState(defaultValue ?? '');
+  const [showPassword, setShowPassword] = useState(false);
   const isControlled = value !== undefined;
   const inputValue = isControlled ? String(value) : internalValue;
+  const isPasswordField = type === 'password';
+  const resolvedType = isPasswordField && showPassword ? 'text' : type;
 
   const containerRef = useRef(null);
   const inputRef = useRef(null);
@@ -89,7 +93,7 @@ export const Input = ({
           ref={inputRef}
           id={inputId}
           name={name}
-          type={type}
+          type={resolvedType}
           value={inputValue}
           onChange={handleChange}
           onFocus={handleFocus}
@@ -102,7 +106,7 @@ export const Input = ({
           aria-required={required ? 'true' : undefined}
           aria-invalid={error ? 'true' : 'false'}
           aria-describedby={describedBy}
-          className={`input-field ${error ? 'input-error' : ''} ${inputClassName}`.trim()}
+          className={`input-field ${isPasswordField ? 'has-password-toggle' : ''} ${error ? 'input-error' : ''} ${inputClassName}`.trim()}
           {...props}
         />
         <span
@@ -120,6 +124,23 @@ export const Input = ({
             }}
             aria-hidden="true"
           />
+        )}
+        {isPasswordField && !disabled && (
+          <button
+            type="button"
+            className="input-password-toggle"
+            onClick={() => {
+              setShowPassword((prev) => !prev);
+              if (inputRef.current) {
+                inputRef.current.focus();
+                requestAnimationFrame(() => updateCaret(inputRef.current));
+              }
+            }}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+          >
+            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
         )}
       </div>
       {error && (

@@ -49,40 +49,123 @@ export const useLeads = (filters = {}, queryOptions = {}) => {
 export const useLeadMutations = () => {
   const queryClient = useQueryClient();
 
+  const patchLeadLists = (updater) => {
+    queryClient.setQueriesData({ queryKey: LEAD_KEYS.lists() }, (old) => {
+      if (!old || !Array.isArray(old.leads)) return old;
+      return updater(old);
+    });
+  };
+
   const createMutation = useMutation({
     mutationFn: (data) => leadService.createLead(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
+    onSuccess: (res) => {
+      const created = res?.data?.lead || res?.lead;
+      if (!created?._id) return;
+      patchLeadLists((old) => {
+        const exists = old.leads.some((l) => l._id === created._id);
+        const leads = exists
+          ? old.leads.map((l) => (l._id === created._id ? created : l))
+          : [created, ...old.leads];
+        return {
+          ...old,
+          leads,
+          pagination: {
+            ...old.pagination,
+            total: exists ? old.pagination?.total : (old.pagination?.total ?? old.leads.length) + 1,
+          },
+          stats: exists
+            ? old.stats
+            : {
+                ...old.stats,
+                total: (old.stats?.total ?? 0) + 1,
+                new: (old.stats?.new ?? 0) + (created.current_status === 'New' ? 1 : 0),
+              },
+        };
+      });
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => leadService.updateLead(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
+    onSuccess: (res) => {
+      const updated = res?.data?.lead || res?.lead;
+      if (!updated?._id) return;
+      patchLeadLists((old) => ({
+        ...old,
+        leads: old.leads.map((l) => (l._id === updated._id ? updated : l)),
+      }));
     },
   });
 
   const updateStatusMutation = useMutation({
     mutationFn: ({ id, data }) => leadService.updateLeadStatus(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
+    onSuccess: (res) => {
+      const updated = res?.data?.lead || res?.lead;
+      if (!updated?._id) return;
+      patchLeadLists((old) => ({
+        ...old,
+        leads: old.leads.map((l) => (l._id === updated._id ? updated : l)),
+      }));
     },
   });
 
   const convertMutation = useMutation({
     mutationFn: (id) => leadService.convertToStudent(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
-      queryClient.invalidateQueries({ queryKey: ['pipeline'] });
-      queryClient.invalidateQueries({ queryKey: ['students'] });
+    onSuccess: (res, leadId) => {
+      patchLeadLists((old) => ({
+        ...old,
+        leads: old.leads.map((l) =>
+          l._id === leadId
+            ? { ...l, converted_to_student: true, current_status: 'Deal Closed' }
+            : l
+        ),
+      }));
+
+      const pipelineStudent = res?.data?.pipelineStudent || res?.pipelineStudent;
+      if (pipelineStudent?._id) {
+        queryClient.setQueriesData({ queryKey: ['pipeline'] }, (old) => {
+          if (!old) return old;
+          if (Array.isArray(old.students)) {
+            return { ...old, students: [pipelineStudent, ...old.students] };
+          }
+          if (old.data && Array.isArray(old.data.students)) {
+            return { ...old, data: { ...old.data, students: [pipelineStudent, ...old.data.students] } };
+          }
+          return old;
+        });
+      }
+
+      const studentProfile = res?.data?.studentProfile || res?.studentProfile;
+      if (studentProfile?._id) {
+        queryClient.setQueriesData({ queryKey: ['students', 'list'] }, (old) => {
+          if (!old) return old;
+          if (Array.isArray(old.students)) {
+            return { ...old, students: [studentProfile, ...old.students] };
+          }
+          if (old.data && Array.isArray(old.data.students)) {
+            return { ...old, data: { ...old.data, students: [studentProfile, ...old.data.students] } };
+          }
+          return old;
+        });
+      }
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => leadService.deleteLead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
+    onSuccess: (_, leadId) => {
+      patchLeadLists((old) => ({
+        ...old,
+        leads: old.leads.filter((l) => l._id !== leadId),
+        pagination: {
+          ...old.pagination,
+          total: Math.max(0, (old.pagination?.total ?? old.leads.length) - 1),
+        },
+        stats: {
+          ...old.stats,
+          total: Math.max(0, (old.stats?.total ?? 0) - 1),
+        },
+      }));
     },
   });
 

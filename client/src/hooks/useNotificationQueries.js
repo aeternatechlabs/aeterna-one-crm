@@ -48,15 +48,40 @@ export const useNotificationMutations = () => {
 
   const markAsReadMutation = useMutation({
     mutationFn: (id) => notificationService.markAsRead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: NOTIFICATION_KEYS.all });
+    onSuccess: (res, id) => {
+      const updated = res?.data || res;
+      queryClient.setQueriesData({ queryKey: NOTIFICATION_KEYS.all }, (old) => {
+        if (!old || !Array.isArray(old.notifications)) return old;
+        let decremented = false;
+        const notifications = old.notifications.map((n) => {
+          if (n._id === id) {
+            if (!n.isRead) decremented = true;
+            return updated?._id ? { ...n, ...updated, isRead: true } : { ...n, isRead: true };
+          }
+          return n;
+        });
+        return {
+          ...old,
+          notifications,
+          unreadCount: decremented
+            ? Math.max(0, (old.unreadCount ?? 0) - 1)
+            : old.unreadCount,
+        };
+      });
     },
   });
 
   const markAllAsReadMutation = useMutation({
     mutationFn: () => notificationService.markAllAsRead(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: NOTIFICATION_KEYS.all });
+      queryClient.setQueriesData({ queryKey: NOTIFICATION_KEYS.all }, (old) => {
+        if (!old || !Array.isArray(old.notifications)) return old;
+        return {
+          ...old,
+          notifications: old.notifications.map((n) => ({ ...n, isRead: true })),
+          unreadCount: 0,
+        };
+      });
     },
   });
 

@@ -134,7 +134,7 @@ describe('VULN-06: Outbound Email Authorization & Open Relay Abuse Prevention Su
     emailAdapter.sendEmail = async function ({ to, subject, htmlBody }) {
       return {
         status: 'sent',
-        provider: 'gmail_smtp',
+        provider: 'resend',
         messageId: `msg_${Date.now()}_test`,
         recipient: to,
         subject,

@@ -36,24 +36,24 @@ router.post(
   uploadDocument
 );
 
-// 3. List Documents Checklist: Super Admin, Branch Manager, Counsellor, Application Officer (Marketing strictly 403)
+// 3. List Documents Checklist: Super Admin, Branch Manager, Counsellor, Application Officer, Developer (Marketing strictly 403)
 router.get(
   '/',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER, ROLES.DEVELOPER),
   getStudentDocuments
 );
 
-// 4. Download Document Signed URL: Super Admin, Branch Manager, Counsellor, Application Officer
+// 4. Download Document Signed URL: Super Admin, Branch Manager, Counsellor, Application Officer, Developer
 router.get(
   '/:docId/download',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER, ROLES.DEVELOPER),
   getDownloadUrl
 );
 
-// 5. Preview Document Signed URL: Super Admin, Branch Manager, Counsellor, Application Officer
+// 5. Preview Document Signed URL: Super Admin, Branch Manager, Counsellor, Application Officer, Developer
 router.get(
   '/:docId/preview',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER, ROLES.DEVELOPER),
   getPreviewUrl
 );
 

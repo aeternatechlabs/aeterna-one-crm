@@ -7,8 +7,6 @@ process.env.JWT_SECRET = 'test-jwt-secret-for-cors-testing-key-32chars!';
 process.env.CLIENT_URL = 'http://localhost:3000';
 process.env.FRONTEND_URL = 'https://aeterna-one-crm.vercel.app';
 process.env.ALLOWED_ORIGINS = 'https://aeterna-one-crm.vercel.app,https://admin.aeterna.com';
-process.env.VERCEL_PROJECT_NAME = 'aeterna-one-crm';
-process.env.ALLOW_VERCEL_PREVIEWS = 'true';
 
 const app = require('../src/app');
 const { mockReqRes } = require('./helpers/testApp');
@@ -76,8 +74,6 @@ describe('VULN-02: Overly Permissive CORS Origin Configuration Hardening Suite',
     process.env.CLIENT_URL = 'http://localhost:3000';
     process.env.FRONTEND_URL = 'https://aeterna-one-crm.vercel.app';
     process.env.ALLOWED_ORIGINS = 'https://aeterna-one-crm.vercel.app,https://admin.aeterna.com';
-    process.env.VERCEL_PROJECT_NAME = 'aeterna-one-crm';
-    process.env.ALLOW_VERCEL_PREVIEWS = 'true';
     delete process.env.CORS_ALLOW_ALL_DEV;
   });
 
@@ -114,11 +110,11 @@ describe('VULN-02: Overly Permissive CORS Origin Configuration Hardening Suite',
     });
   });
 
-  describe('2. Project-Specific Vercel Preview Domain Verification', () => {
-    it('allows verified project preview branch deployments', () => {
-      assert.equal(app.corsHelpers.isOriginAllowed('https://aeterna-one-crm-git-main-sachin.vercel.app'), true);
-      assert.equal(app.corsHelpers.isOriginAllowed('https://aeterna-one-crm-feat-auth.vercel.app'), true);
-      assert.equal(app.corsHelpers.isOriginAllowed('https://aeterna-one-crm-abc123xyz.vercel.app'), true);
+  describe('2. Strict Explicit Allowlist (No Wildcard Vercel Previews)', () => {
+    it('rejects unlisted Vercel preview branch deployments', () => {
+      assert.equal(app.corsHelpers.isOriginAllowed('https://aeterna-one-crm-git-main-sachin.vercel.app'), false);
+      assert.equal(app.corsHelpers.isOriginAllowed('https://aeterna-one-crm-feat-auth.vercel.app'), false);
+      assert.equal(app.corsHelpers.isOriginAllowed('https://aeterna-one-crm-abc123xyz.vercel.app'), false);
     });
 
     it('rejects arbitrary unauthorized Vercel projects', () => {
@@ -133,17 +129,6 @@ describe('VULN-02: Overly Permissive CORS Origin Configuration Hardening Suite',
       assert.equal(app.corsHelpers.isOriginAllowed('https://aeterna-one-crm.vercel.app.attacker.com'), false);
       assert.equal(app.corsHelpers.isOriginAllowed('https://aeterna-one-crm.attacker.com'), false);
       assert.equal(app.corsHelpers.isOriginAllowed('https://attacker-aeterna-one-crm.vercel.app'), false);
-    });
-
-    it('rejects unencrypted HTTP Vercel preview origins', () => {
-      assert.equal(app.corsHelpers.isOriginAllowed('http://aeterna-one-crm-git-main.vercel.app'), false);
-    });
-
-    it('rejects all preview domains when ALLOW_VERCEL_PREVIEWS is explicitly set to false', () => {
-      process.env.ALLOW_VERCEL_PREVIEWS = 'false';
-      assert.equal(app.corsHelpers.isOriginAllowed('https://aeterna-one-crm-git-main.vercel.app'), false);
-      // Production primary domain still works because it is in explicit allowlist
-      assert.equal(app.corsHelpers.isOriginAllowed('https://aeterna-one-crm.vercel.app'), true);
     });
   });
 
@@ -181,7 +166,7 @@ describe('VULN-02: Overly Permissive CORS Origin Configuration Hardening Suite',
       assert.equal(res.headers['Access-Control-Allow-Credentials'], 'true');
     });
 
-    it('serves credentialed response for authorized project preview origin', async () => {
+    it('rejects unlisted Vercel preview origin with 500 CORS policy error and NO ACAO header', async () => {
       const { res } = await invokeApp({
         url: '/health',
         headers: {
@@ -189,9 +174,9 @@ describe('VULN-02: Overly Permissive CORS Origin Configuration Hardening Suite',
         },
       });
 
-      assert.ok([200, 503].includes(res.statusCode));
-      assert.equal(res.headers['Access-Control-Allow-Origin'], 'https://aeterna-one-crm-preview-123.vercel.app');
-      assert.equal(res.headers['Access-Control-Allow-Credentials'], 'true');
+      assert.equal(res.statusCode, 500);
+      assert.equal(res.headers['Access-Control-Allow-Origin'], undefined);
+      assert.equal(res.body.message, 'Not allowed by CORS policy');
     });
 
     it('rejects unauthorized third-party origin with 500 CORS policy error and NO ACAO header', async () => {

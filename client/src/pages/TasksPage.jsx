@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useBranch } from '../context/BranchContext';
 import { useDailyQueue, useTasks, useTaskMutations } from '../hooks/useTaskQueries';
+import { useUserSelectOptions } from '../hooks/useUserSelectOptions';
 import { TaskCard } from '../components/tasks/TaskCard';
 import { TaskDispositionModal } from '../components/tasks/TaskDispositionModal';
 import { Modal } from '../components/common/Modal';
@@ -23,6 +24,9 @@ import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import {
+  ROLES,
+  ROLE_LABELS,
+  BRANCHES,
   TASK_TYPES,
   TASK_TYPE_LABELS,
   TASK_PRIORITIES,
@@ -61,9 +65,24 @@ export const TasksPage = () => {
     candidateEmail: '',
     candidateProgram: '',
     title: '',
+    description: '',
     taskType: TASK_TYPES.CALL_FOLLOWUP,
     priority: TASK_PRIORITIES.MEDIUM,
     dueDate: '',
+    assignedTo: '',
+  });
+
+  const canAssignTask =
+    user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.BRANCH_MANAGER;
+
+  const {
+    options: assignableUserOptions,
+    hasMore: hasMoreUsers,
+    isLoadingMore: isLoadingMoreUsers,
+    onLoadMore: loadMoreUsers,
+  } = useUserSelectOptions({
+    branch: user?.role === ROLES.SUPER_ADMIN ? 'all' : selectedBranch,
+    enabled: canAssignTask && isCreateModalOpen,
   });
 
   const queryFilters = useMemo(() => {
@@ -160,11 +179,18 @@ export const TasksPage = () => {
     e.preventDefault();
     if (!createForm.candidateName.trim() || !createForm.title.trim() || !createForm.dueDate) return;
 
+    const payload = {
+      ...createForm,
+      branch: selectedBranch !== 'all' ? selectedBranch : user?.branch !== 'all' ? user?.branch : 'bengaluru',
+    };
+    if (!payload.assignedTo) {
+      delete payload.assignedTo;
+    } else if (user?.role === ROLES.SUPER_ADMIN && selectedBranch === 'all') {
+      delete payload.branch;
+    }
+
     createTaskMutation.mutate(
-      {
-        ...createForm,
-        branch: selectedBranch !== 'all' ? selectedBranch : user?.branch !== 'all' ? user?.branch : 'bengaluru',
-      },
+      payload,
       {
         onSuccess: () => {
           setIsCreateModalOpen(false);
@@ -174,9 +200,11 @@ export const TasksPage = () => {
             candidateEmail: '',
             candidateProgram: '',
             title: '',
+            description: '',
             taskType: TASK_TYPES.CALL_FOLLOWUP,
             priority: TASK_PRIORITIES.MEDIUM,
             dueDate: '',
+            assignedTo: '',
           });
         },
       }
@@ -563,6 +591,40 @@ export const TasksPage = () => {
                 value={createForm.dueDate}
                 onChange={(e) => setCreateForm({ ...createForm, dueDate: e.target.value })}
                 required
+              />
+            </div>
+
+            {canAssignTask && (
+              <div className="task-form-group">
+                <label className="task-form-label" htmlFor="task-create-assignee">
+                  Assign To Staff Member
+                </label>
+                <Select
+                  id="task-create-assignee"
+                  value={createForm.assignedTo}
+                  onChange={(e) => setCreateForm({ ...createForm, assignedTo: e.target.value })}
+                  options={[
+                    { value: '', label: `Assign to Myself (${user?.name || 'Me'})` },
+                    ...assignableUserOptions,
+                  ]}
+                  hasMore={hasMoreUsers}
+                  isLoadingMore={isLoadingMoreUsers}
+                  onLoadMore={loadMoreUsers}
+                />
+              </div>
+            )}
+
+            <div className="task-form-group">
+              <label className="task-form-label" htmlFor="task-create-description">
+                Task Notes / Instructions
+              </label>
+              <textarea
+                id="task-create-description"
+                rows={2}
+                className="form-input-control"
+                value={createForm.description}
+                onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
+                placeholder="Optional instructions or context for the assigned staff member..."
               />
             </div>
           </div>

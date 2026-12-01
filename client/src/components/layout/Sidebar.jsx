@@ -11,6 +11,7 @@ import {
   Users,
   Trash2,
   School,
+  ShieldAlert,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -29,6 +30,7 @@ const NAV_ICON_MAP = {
   Users,
   Trash2,
   School,
+  ShieldAlert,
 };
 
 export const Sidebar = ({ isOpen = false, onClose }) => {

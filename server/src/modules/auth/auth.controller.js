@@ -2,8 +2,10 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../users/user.model');
+const SystemSetup = require('./systemSetup.model');
+const DeveloperAuditLog = require('../developer/developerAuditLog.model');
 const { validatePasswordComplexity } = require('../../utils/passwordPolicy');
-const { sendPasswordResetOTP } = require('../../services/emailService');
+const { sendPasswordResetOTP, sendSuperAdminProvisioningOTP } = require('../../services/emailService');
 const {
   asyncHandler,
   ApiError,
@@ -100,34 +102,37 @@ const createTokens = (user, sessionCreatedAt = null) => {
   return { accessToken, refreshToken, tokenId, sessionCreatedAt: sessionStartedAt };
 };
 
-/**
- * One-Time Super Admin Provisioning (Requires Developer Key & Single Super Admin Rule)
- * POST /api/v1/auth/setup-super-admin
- */
-const setupSuperAdmin = asyncHandler(async (req, res) => {
+const getOrCreateSetupState = async () => {
+  let state = await SystemSetup.findOne({ key: 'singleton' });
+  if (!state) {
+    state = await SystemSetup.create({ key: 'singleton' });
+  }
+  return state;
+};
+
+const setupDeveloper = asyncHandler(async (req, res) => {
+  const setupState = await getOrCreateSetupState();
+  if (setupState.developerKeyInvalidated || setupState.developerProvisioned) {
+    throw new ApiError(403, 'Initial Developer setup has already been completed or key is invalidated.');
+  }
+
   const devKey =
     req.headers['x-developer-key'] ||
     req.headers['x-setup-key'] ||
     (req.body && (req.body.developerKey || req.body.setupKey));
 
   if (!verifyDeveloperKey(devKey)) {
-    throw new ApiError(
-      403,
-      "Nice try, Sherlock! 🕵️‍♂️ Trying to become Super Admin without the secret Developer Key? Access Denied! 🚫🔐"
-    );
+    throw new ApiError(403, 'Invalid Developer Key. Developer provisioning denied.');
   }
 
-  const superAdminExists = await User.exists({ role: ROLES.SUPER_ADMIN });
-  if (superAdminExists) {
-    throw new ApiError(
-      403,
-      "Hold up, Chief! 👑 There can only be ONE Super Admin in this system, and that throne is already claimed! Duplicate Super Admin creation is strictly prohibited. 🦁🛑"
-    );
+  const developerExists = await User.exists({ role: ROLES.DEVELOPER });
+  if (developerExists) {
+    throw new ApiError(403, 'A Developer account has already been provisioned.');
   }
 
   const { name, email, password, phone } = req.body || {};
   if (!name || !email || !password) {
-    throw new ApiError(400, 'Name, email, and password are required to create Super Admin.');
+    throw new ApiError(400, 'Name, email, and password are required to create Developer account.');
   }
 
   const passwordPolicyCheck = validatePasswordComplexity(password);
@@ -141,33 +146,31 @@ const setupSuperAdmin = asyncHandler(async (req, res) => {
     throw new ApiError(409, 'An account with this email address already exists.');
   }
 
-  let user;
-  try {
-    user = await User.create({
-      name: name.trim(),
-      email: cleanEmail,
-      password,
-      role: ROLES.SUPER_ADMIN,
-      branch: BRANCHES.ALL,
-      phone: phone ? phone.trim() : undefined,
-    });
-  } catch (err) {
-    // SEC-01: Gracefully handle concurrent duplicate Super Admin or duplicate email errors
-    if (err.code === 11000) {
-      if (err.keyPattern && err.keyPattern.role) {
-        throw new ApiError(
-          403,
-          "Hold up, Chief! 👑 There can only be ONE Super Admin in this system, and that throne is already claimed! Duplicate Super Admin creation is strictly prohibited. 🦁🛑"
-        );
-      }
-      if (err.keyPattern && err.keyPattern.email) {
-        throw new ApiError(409, 'An account with this email address already exists.');
-      }
-    }
-    throw err;
-  }
+  const devUser = await User.create({
+    name: name.trim(),
+    email: cleanEmail,
+    password,
+    role: ROLES.DEVELOPER,
+    branch: BRANCHES.ALL,
+    phone: phone ? phone.trim() : undefined,
+  });
 
-  const safeUser = exclude ? exclude(user.toObject(), ['password', '__v']) : user.toObject();
+  await SystemSetup.findOneAndUpdate(
+    { key: 'singleton' },
+    { developerProvisioned: true, developerKeyInvalidated: true },
+    { upsert: true }
+  );
+
+  await DeveloperAuditLog.create({
+    actorId: devUser._id,
+    actorEmail: devUser.email,
+    action: 'DEVELOPER_ACCOUNT_PROVISIONED',
+    target: 'SystemSetup',
+    status: 'success',
+    ip: req.ip || '',
+  }).catch(() => null);
+
+  const safeUser = devUser.toObject();
   delete safeUser.password;
   delete safeUser.failedLoginAttempts;
   delete safeUser.lockUntil;
@@ -175,7 +178,154 @@ const setupSuperAdmin = asyncHandler(async (req, res) => {
 
   res.status(201).json(
     new ApiResponse(201, {
-      message: '👑 Super Admin provisioned successfully! The Supreme Commander throne has been claimed.',
+      message: 'Developer account provisioned successfully. Developer Key is now permanently invalidated.',
+      user: safeUser,
+    })
+  );
+});
+
+const SUPER_ADMIN_EXISTS_MSG =
+  "Hold up, Chief! 👑 The Supreme Commander throne is already claimed! Only ONE Super Admin can exist in this realm. 🦁🚫";
+
+const requestSuperAdminOtp = asyncHandler(async (req, res) => {
+  const superAdminExists = await User.exists({ role: ROLES.SUPER_ADMIN });
+  if (superAdminExists) {
+    throw new ApiError(403, SUPER_ADMIN_EXISTS_MSG);
+  }
+
+  const { name, email, password } = req.body || {};
+  if (!name || !email || !password) {
+    throw new ApiError(400, 'Super Admin name, email, and password are required before sending OTP.');
+  }
+
+  const passwordPolicyCheck = validatePasswordComplexity(password);
+  if (!passwordPolicyCheck.valid) {
+    throw new ApiError(400, passwordPolicyCheck.message);
+  }
+
+  const existingTarget = await User.exists({ email: email.toLowerCase().trim() });
+  if (existingTarget) {
+    throw new ApiError(409, 'An account with this Super Admin email already exists.');
+  }
+
+  const developerEmail = (req.user?.email || '').toLowerCase().trim();
+  if (!developerEmail) {
+    throw new ApiError(400, 'Authenticated Developer email is required to dispatch OTP.');
+  }
+
+  const otp = String(crypto.randomInt(100000, 999999));
+  const otpHash = await bcrypt.hash(otp, 10);
+
+  await SystemSetup.findOneAndUpdate(
+    { key: 'singleton' },
+    {
+      superAdminOtpHash: otpHash,
+      superAdminOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      superAdminOtpTargetEmail: developerEmail,
+    },
+    { upsert: true }
+  );
+
+  try {
+    await sendSuperAdminProvisioningOTP({
+      toEmail: developerEmail,
+      otp,
+      recipientName: req.user?.name || 'Developer',
+      targetName: name.trim(),
+      targetEmail: email.toLowerCase().trim(),
+    });
+  } catch (err) {
+    throw new ApiError(502, `Failed to send verification OTP email: ${err?.message || 'Email service error'}`);
+  }
+
+  await DeveloperAuditLog.create({
+    actorId: req.user._id,
+    actorEmail: developerEmail,
+    action: 'REQUEST_SUPER_ADMIN_OTP',
+    target: 'SystemSetup',
+    status: 'success',
+    ip: req.ip || '',
+  }).catch(() => null);
+
+  const maskedContact = developerEmail.replace(/(.{2})(.*)(@.*)/, '$1***$3');
+  res.status(200).json(
+    new ApiResponse(200, {
+      message: `Super Admin verification OTP dispatched to your Developer email (${maskedContact}).`,
+      expiresInMinutes: 10,
+    })
+  );
+});
+
+const setupSuperAdminWithOtp = asyncHandler(async (req, res) => {
+  const superAdminExists = await User.exists({ role: ROLES.SUPER_ADMIN });
+  if (superAdminExists) {
+    throw new ApiError(403, SUPER_ADMIN_EXISTS_MSG);
+  }
+
+  const setupState = await SystemSetup.findOne({ key: 'singleton' }).select('+superAdminOtpHash');
+  if (!setupState || !setupState.superAdminOtpHash || !setupState.superAdminOtpExpiresAt) {
+    throw new ApiError(400, 'No active Super Admin OTP request found. Request an OTP first.');
+  }
+
+  const { name, email, password, otp, phone } = req.body || {};
+  if (!name || !email || !password || !otp) {
+    throw new ApiError(400, 'Name, email, password, and verification OTP are required.');
+  }
+
+  if (Date.now() > new Date(setupState.superAdminOtpExpiresAt).getTime()) {
+    throw new ApiError(400, 'Super Admin setup OTP has expired. Please request a new OTP.');
+  }
+
+  const isOtpValid = await bcrypt.compare(String(otp).trim(), setupState.superAdminOtpHash);
+  if (!isOtpValid) {
+    throw new ApiError(401, 'Invalid Super Admin verification OTP.');
+  }
+
+  const passwordPolicyCheck = validatePasswordComplexity(password);
+  if (!passwordPolicyCheck.valid) {
+    throw new ApiError(400, passwordPolicyCheck.message);
+  }
+
+  const cleanEmail = email.toLowerCase().trim();
+  const existingUser = await User.findOne({ email: cleanEmail });
+  if (existingUser) {
+    throw new ApiError(409, 'An account with this email address already exists.');
+  }
+
+  const superAdmin = await User.create({
+    name: name.trim(),
+    email: cleanEmail,
+    password,
+    role: ROLES.SUPER_ADMIN,
+    branch: BRANCHES.ALL,
+    phone: phone ? phone.trim() : undefined,
+  });
+
+  setupState.superAdminProvisioned = true;
+  setupState.developerKeyInvalidated = true;
+  setupState.superAdminOtpHash = null;
+  setupState.superAdminOtpExpiresAt = null;
+  setupState.setupCompletedAt = new Date();
+  await setupState.save();
+
+  await DeveloperAuditLog.create({
+    actorId: req.user._id,
+    actorEmail: req.user.email,
+    action: 'PROVISION_SUPER_ADMIN',
+    target: superAdmin.email,
+    status: 'success',
+    ip: req.ip || '',
+  }).catch(() => null);
+
+  const safeUser = superAdmin.toObject();
+  delete safeUser.password;
+  delete safeUser.failedLoginAttempts;
+  delete safeUser.lockUntil;
+  delete safeUser.__v;
+
+  res.status(201).json(
+    new ApiResponse(201, {
+      message: 'Super Admin provisioned successfully via Developer OTP verification.',
       user: safeUser,
     })
   );
@@ -276,12 +426,10 @@ const login = asyncHandler(async (req, res) => {
   }
 
   const user = await User.findOne({ email: cleanEmail }).select('+password');
-
   if (!user) {
     throw new ApiError(401, 'Invalid email or password.');
   }
 
-  // SEC-03: Reject login if account is currently locked due to failed attempts
   if (user.isLocked()) {
     const remainingMinutes = Math.max(1, Math.ceil((user.lockUntil.getTime() - Date.now()) / (60 * 1000)));
     throw new ApiError(
@@ -292,7 +440,6 @@ const login = asyncHandler(async (req, res) => {
 
   const isPasswordMatch = await user.matchPassword(password);
   if (!isPasswordMatch) {
-    // SEC-03: Atomically increment failed attempts and trigger 15-minute lock on 5th consecutive failure
     await user.recordFailedLogin();
     throw new ApiError(401, 'Invalid email or password.');
   }
@@ -301,7 +448,6 @@ const login = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'Your account has been deactivated. Please contact an administrator.');
   }
 
-  // SEC-03: Reset failed attempts counter and update lastLogin
   await user.resetFailedLogin();
 
   const { accessToken, refreshToken } = createTokens(user);
@@ -310,6 +456,17 @@ const login = asyncHandler(async (req, res) => {
     try {
       setTokenCookies(res, accessToken, refreshToken);
     } catch (_) {}
+  }
+
+  if (user.role === ROLES.DEVELOPER) {
+    await DeveloperAuditLog.create({
+      actorId: user._id,
+      actorEmail: user.email,
+      action: 'DEVELOPER_LOGIN',
+      target: 'AuthLogin',
+      status: 'success',
+      ip: req.ip || '',
+    }).catch(() => null);
   }
 
   const safeUser = exclude ? exclude(user.toObject(), ['password', '__v']) : user.toObject();
@@ -471,7 +628,7 @@ const refresh = asyncHandler(async (req, res) => {
     if (setTokenCookies && typeof setTokenCookies === 'function') {
       try {
         setTokenCookies(res, rotationCheck.tokens.accessToken, rotationCheck.tokens.refreshToken);
-      } catch (_) {}
+      } catch (_) { }
     }
 
     return res.status(200).json(
@@ -504,7 +661,7 @@ const refresh = asyncHandler(async (req, res) => {
   if (setTokenCookies && typeof setTokenCookies === 'function') {
     try {
       setTokenCookies(res, accessToken, newRefreshToken);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   res.status(200).json(
@@ -796,7 +953,7 @@ const changePassword = asyncHandler(async (req, res) => {
   if (setTokenCookies && typeof setTokenCookies === 'function') {
     try {
       setTokenCookies(res, accessToken, refreshToken);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   const safeUser = exclude ? exclude(user.toObject(), ['password', '__v']) : user.toObject();
@@ -817,7 +974,9 @@ const changePassword = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
-  setupSuperAdmin,
+  setupDeveloper,
+  requestSuperAdminOtp,
+  setupSuperAdminWithOtp,
   register,
   login,
   getMe,

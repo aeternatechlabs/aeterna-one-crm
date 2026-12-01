@@ -27,9 +27,12 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { ROLES, BRANCHES, BRANCH_LABELS } from '../config/constants';
 import { useLeads, useLeadMutations } from '../hooks/useLeadQueries';
+import { useUserSelectOptions } from '../hooks/useUserSelectOptions';
 import { Modal } from '../components/common/Modal';
+import { Select } from '../components/common/Select';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import '../styles/leads.css';
@@ -46,6 +49,7 @@ const DEFAULT_LEAD_FORM = {
   notes: '',
   follow_up_date: '',
   follow_up_time: '11:00',
+  assigned_to: '',
 };
 
 const LEAD_STATUSES = [
@@ -88,6 +92,7 @@ export const LeadsPage = () => {
 
   // Filters
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 350);
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [branchFilter, setBranchFilter] = useState('all');
@@ -98,13 +103,13 @@ export const LeadsPage = () => {
   // Memoized query filter
   const filters = useMemo(() => {
     const f = { page, limit: 20 };
-    if (search.trim()) f.search = search.trim();
+    if (debouncedSearch.trim()) f.search = debouncedSearch.trim();
     if (statusFilter !== 'all') f.status = statusFilter;
     if (priorityFilter !== 'all') f.priority = priorityFilter;
     if (branchFilter !== 'all') f.branch = branchFilter;
     if (followUpQuickFilter !== 'all') f.follow_up_view = followUpQuickFilter;
     return f;
-  }, [page, search, statusFilter, priorityFilter, branchFilter, followUpQuickFilter]);
+  }, [page, debouncedSearch, statusFilter, priorityFilter, branchFilter, followUpQuickFilter]);
 
   const { leads, pagination, stats, isLoading: loading, refetch: fetchLeads } = useLeads(filters);
   const {
@@ -123,6 +128,19 @@ export const LeadsPage = () => {
   const [editingLead, setEditingLead] = useState(null);
   const [form, setForm] = useState(DEFAULT_LEAD_FORM);
 
+  const canAssignLead =
+    user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.BRANCH_MANAGER;
+
+  const {
+    options: userSelectOptions,
+    hasMore: hasMoreUsers,
+    isLoadingMore: isLoadingMoreUsers,
+    onLoadMore: loadMoreUsers,
+  } = useUserSelectOptions({
+    branch: user?.role === ROLES.SUPER_ADMIN ? 'all' : user?.branch,
+    enabled: canAssignLead && showCreateModal,
+  });
+
   // Status Change Modal
   const [statusModalLead, setStatusModalLead] = useState(null);
   const [newStatus, setNewStatus] = useState('Interested');
@@ -139,7 +157,7 @@ export const LeadsPage = () => {
   // Reset page when filters change
   useEffect(() => {
     setPage(1);
-  }, [search, statusFilter, priorityFilter, branchFilter, followUpQuickFilter]);
+  }, [debouncedSearch, statusFilter, priorityFilter, branchFilter, followUpQuickFilter]);
 
   const handleOpenCreate = () => {
     setEditingLead(null);
@@ -164,6 +182,7 @@ export const LeadsPage = () => {
       notes: lead.notes || '',
       follow_up_date: lead.follow_up_date ? new Date(lead.follow_up_date).toISOString().split('T')[0] : '',
       follow_up_time: lead.follow_up_time || '11:00',
+      assigned_to: lead.assigned_to?._id || lead.assigned_to || '',
     });
     setShowCreateModal(true);
   };
@@ -171,16 +190,20 @@ export const LeadsPage = () => {
   const handleSubmitForm = async (e) => {
     e.preventDefault();
     try {
+      const payload = {
+        ...form,
+        assigned_to: form.assigned_to || null,
+      };
       if (editingLead) {
-        await updateLead({ id: editingLead._id, data: form });
-        toast.success(`Inquiry for ${form.name} updated successfully!`);
+        const res = await updateLead({ id: editingLead._id, data: payload });
+        toast.success(res?.data?.message || res?.message || `Inquiry for ${form.name} updated successfully!`);
       } else {
-        await createLead(form);
-        toast.success(`New lead ${form.name} created successfully!`);
+        const res = await createLead(payload);
+        toast.success(res?.data?.message || res?.message || `New lead ${form.name} created successfully!`);
       }
       setShowCreateModal(false);
     } catch (err) {
-      toast.error(err.friendlyMessage || err.message || 'Operation failed');
+      toast.error(err?.friendlyMessage || err?.response?.data?.message || err?.message || 'Operation failed');
     }
   };
 
@@ -196,7 +219,7 @@ export const LeadsPage = () => {
     e.preventDefault();
     if (!statusModalLead) return;
     try {
-      await updateLeadStatus({
+      const res = await updateLeadStatus({
         id: statusModalLead._id,
         data: {
           status: newStatus,
@@ -205,32 +228,32 @@ export const LeadsPage = () => {
           follow_up_time: statusFollowUpTime || undefined,
         },
       });
-      toast.success(`Status updated to "${newStatus}" for ${statusModalLead.name}`);
+      toast.success(res?.data?.message || res?.message || `Status updated to "${newStatus}" for ${statusModalLead.name}`);
       setStatusModalLead(null);
     } catch (err) {
-      toast.error(err.friendlyMessage || err.message || 'Failed to update status');
+      toast.error(err?.friendlyMessage || err?.response?.data?.message || err?.message || 'Failed to update status');
     }
   };
 
   const handleConfirmConvert = async () => {
     if (!convertTarget) return;
     try {
-      await convertToStudent(convertTarget._id);
-      toast.success(`${convertTarget.name} converted to Admissions Pipeline candidate!`);
+      const res = await convertToStudent(convertTarget._id);
+      toast.success(res?.data?.message || res?.message || `${convertTarget.name} converted to Admissions Pipeline candidate!`);
       setConvertTarget(null);
     } catch (err) {
-      toast.error(err.friendlyMessage || err.message || 'Failed to convert lead');
+      toast.error(err?.friendlyMessage || err?.response?.data?.message || err?.message || 'Failed to convert lead');
     }
   };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     try {
-      await deleteLead(deleteTarget._id);
-      toast.success(`Lead ${deleteTarget.name} moved to trash`);
+      const res = await deleteLead(deleteTarget._id);
+      toast.success(res?.data?.message || res?.message || `Lead ${deleteTarget.name} moved to trash`);
       setDeleteTarget(null);
     } catch (err) {
-      toast.error(err.friendlyMessage || 'Failed to delete lead');
+      toast.error(err?.friendlyMessage || err?.response?.data?.message || err?.message || 'Failed to delete lead');
     }
   };
 
@@ -490,7 +513,7 @@ export const LeadsPage = () => {
                   return (
                     <tr key={lead._id}>
                       {/* Name & Contact */}
-                      <td>
+                      <td data-label="Student">
                         <div className="lead-name-cell">
                           <span className="lead-name">{lead.name}</span>
                           <span className="lead-subtext">{lead.email || 'No email provided'}</span>
@@ -498,7 +521,7 @@ export const LeadsPage = () => {
                       </td>
 
                       {/* Reach-out buttons */}
-                      <td>
+                      <td data-label="Reach-out">
                         <div className="reach-actions">
                           {rawPhone && (
                             <a
@@ -533,7 +556,7 @@ export const LeadsPage = () => {
                       </td>
 
                       {/* Destination Country & Level */}
-                      <td>
+                      <td data-label="Country & Level">
                         <div className="flex flex-col gap-0.5">
                           <span className="font-semibold text-xs text-neutral-800 flex items-center gap-1">
                             <Globe size={11} className="text-amber-800" />
@@ -544,21 +567,21 @@ export const LeadsPage = () => {
                       </td>
 
                       {/* Branch Pill */}
-                      <td>
+                      <td data-label="Branch">
                         <span className={`branch-pill branch-${lead.branch || 'bengaluru'}`}>
                           {BRANCH_LABELS[lead.branch] || lead.branch || 'Bengaluru'}
                         </span>
                       </td>
 
                       {/* Priority */}
-                      <td>
+                      <td data-label="Priority">
                         <span className={`priority-pill priority-${lead.priority || 'medium'}`}>
                           {lead.priority || 'medium'}
                         </span>
                       </td>
 
                       {/* Status (Clickable to change) */}
-                      <td>
+                      <td data-label="Status">
                         <span
                           className={`lead-status-badge ${statusClass}`}
                           onClick={() => handleOpenStatusModal(lead)}
@@ -569,7 +592,7 @@ export const LeadsPage = () => {
                       </td>
 
                       {/* Follow-up date / time */}
-                      <td>
+                      <td data-label="Follow-up">
                         <div className="flex flex-col gap-0.5 text-xs text-neutral-700">
                           {lead.follow_up_date ? (
                             <span className="font-medium flex items-center gap-1">
@@ -584,7 +607,7 @@ export const LeadsPage = () => {
                       </td>
 
                       {/* Actions */}
-                      <td>
+                      <td data-label="Actions">
                         <div className="flex items-center justify-end gap-1.5">
                           {lead.converted_to_student ? (
                             <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
@@ -892,6 +915,27 @@ export const LeadsPage = () => {
               />
             </div>
           </div>
+
+          {canAssignLead && (
+            <div className="form-field-group">
+              <label className="form-field-label">
+                <span>Assign To Staff Member</span>
+              </label>
+              <Select
+                name="assigned_to"
+                value={form.assigned_to}
+                onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
+                options={[
+                  { value: '', label: 'Unassigned (Keep as New)' },
+                  ...userSelectOptions,
+                ]}
+                hasMore={hasMoreUsers}
+                isLoadingMore={isLoadingMoreUsers}
+                onLoadMore={loadMoreUsers}
+                placeholder="Select staff member..."
+              />
+            </div>
+          )}
 
           <div className="form-field-group">
             <label className="form-field-label">

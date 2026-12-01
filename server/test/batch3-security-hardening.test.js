@@ -369,15 +369,15 @@ test('SEC-07.6: Branch isolation prevents modifying pipeline student from anothe
 // ============================================================================
 
 test('SEC-08.1: Constant-time comparison safely verifies valid developer setup key', async () => {
-  const res = await jsonRequest('POST', '/api/v1/auth/setup-super-admin', {
-    name: 'Super Admin Person',
-    email: 'superadmin.sec08@test.local',
+  const res = await jsonRequest('POST', '/api/v1/auth/setup-developer', {
+    name: 'Developer Person',
+    email: 'developer.sec08@test.local',
     password: 'SuperAdminPassword123!',
     developerKey: DEV_KEY,
   });
 
   assert.strictEqual(res.status, 201);
-  assert.strictEqual(res.body.user.role, ROLES.SUPER_ADMIN);
+  assert.strictEqual(res.body.user.role, ROLES.DEVELOPER);
 });
 
 test('SEC-08.2: Constant-time comparison safely rejects invalid developer keys of differing lengths without errors', async () => {
@@ -391,7 +391,7 @@ test('SEC-08.2: Constant-time comparison safely rejects invalid developer keys o
   ];
 
   for (const badKey of invalidKeys) {
-    const res = await jsonRequest('POST', '/api/v1/auth/setup-super-admin', {
+    const res = await jsonRequest('POST', '/api/v1/auth/setup-developer', {
       name: 'Intruder',
       email: 'intruder@test.local',
       password: 'Password123!',
@@ -407,7 +407,7 @@ test('SEC-08.3: Non-string developerKey inputs (numbers, objects, null) are safe
   const nonStringInputs = [12345, { secret: 'evil' }, [1, 2, 3], true];
 
   for (const invalidInput of nonStringInputs) {
-    const res = await jsonRequest('POST', '/api/v1/auth/setup-super-admin', {
+    const res = await jsonRequest('POST', '/api/v1/auth/setup-developer', {
       name: 'Fuzzer',
       email: 'fuzzer@test.local',
       password: 'Password123!',
@@ -423,7 +423,7 @@ test('SEC-08.4: Missing DEVELOPER_SETUP_KEY environment variable fails closed wi
   delete process.env.DEVELOPER_SETUP_KEY;
 
   try {
-    const res = await jsonRequest('POST', '/api/v1/auth/setup-super-admin', {
+    const res = await jsonRequest('POST', '/api/v1/auth/setup-developer', {
       name: 'Super Admin',
       email: 'superadmin.failclosed@test.local',
       password: 'Password123!',

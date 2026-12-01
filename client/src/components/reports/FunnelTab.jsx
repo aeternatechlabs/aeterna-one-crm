@@ -66,13 +66,13 @@ export const FunnelTab = ({ funnel, loading }) => {
             <tbody>
               {steps.map((s) => (
                 <tr key={s.stageKey}>
-                  <td style={{ fontWeight: 800 }}>{s.stageIndex}</td>
-                  <td style={{ fontWeight: 700 }}>{s.stageLabel}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 800 }}>{s.count}</td>
-                  <td style={{ textAlign: 'right', color: 'var(--color-maroon-800)', fontWeight: 700 }}>
+                  <td data-label="Stage #" style={{ fontWeight: 800 }}>{s.stageIndex}</td>
+                  <td data-label="Stage Name" style={{ fontWeight: 700 }}>{s.stageLabel}</td>
+                  <td data-label="Active Count" style={{ textAlign: 'right', fontWeight: 800 }}>{s.count}</td>
+                  <td data-label="Progression %" style={{ textAlign: 'right', color: 'var(--color-maroon-800)', fontWeight: 700 }}>
                     {s.conversionRate}%
                   </td>
-                  <td style={{ textAlign: 'right', color: 'var(--color-text-muted)', fontWeight: 600 }}>
+                  <td data-label="Drop-off %" style={{ textAlign: 'right', color: 'var(--color-text-muted)', fontWeight: 600 }}>
                     {s.dropoffRate}%
                   </td>
                 </tr>

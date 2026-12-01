@@ -18,6 +18,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { ROLES, ROLE_LABELS, BRANCHES, BRANCH_LABELS } from '../config/constants';
 import { useEmployees, useEmployeeMutations } from '../hooks/useEmployeeQueries';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import '../styles/employees.css';
@@ -38,6 +39,7 @@ export const ArchivedEmployeesPage = () => {
 
   // Filters
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 350);
   const [branchFilter, setBranchFilter] = useState('all');
   const [departmentFilter, setDepartmentFilter] = useState('all');
   const [page, setPage] = useState(1);
@@ -50,11 +52,11 @@ export const ArchivedEmployeesPage = () => {
   // TanStack Query for trash view
   const filters = useMemo(() => {
     const f = { page, limit: 10, view: 'trash' };
-    if (search.trim()) f.search = search.trim();
+    if (debouncedSearch.trim()) f.search = debouncedSearch.trim();
     if (branchFilter !== 'all') f.branch = branchFilter;
     if (departmentFilter !== 'all') f.department = departmentFilter;
     return f;
-  }, [page, search, branchFilter, departmentFilter]);
+  }, [page, debouncedSearch, branchFilter, departmentFilter]);
 
   const {
     employees,
@@ -72,7 +74,7 @@ export const ArchivedEmployeesPage = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [search, branchFilter, departmentFilter]);
+  }, [debouncedSearch, branchFilter, departmentFilter]);
 
   // Restore Action
   const handleConfirmRestore = async () => {
@@ -240,7 +242,7 @@ export const ArchivedEmployeesPage = () => {
                 {employees.map((emp) => (
                   <tr key={emp._id}>
                     {/* Name & Contacts */}
-                    <td>
+                    <td data-label="Staff">
                       <div className="staff-member-cell">
                         <div
                           className="staff-monogram"
@@ -265,7 +267,7 @@ export const ArchivedEmployeesPage = () => {
                     </td>
 
                     {/* Code */}
-                    <td>
+                    <td data-label="Code">
                       <span
                         className="staff-code-pill cursor-pointer"
                         onClick={() => handleCopy(emp.employee_code, `code-${emp._id}`)}
@@ -281,7 +283,7 @@ export const ArchivedEmployeesPage = () => {
                     </td>
 
                     {/* Branch & Role */}
-                    <td>
+                    <td data-label="Branch & Role">
                       <div className="flex flex-col gap-1 items-start">
                         <span className={`branch-pill branch-${emp.branch || 'bengaluru'}`}>
                           {BRANCH_LABELS[emp.branch] || emp.branch}
@@ -293,7 +295,7 @@ export const ArchivedEmployeesPage = () => {
                     </td>
 
                     {/* Department & Designation */}
-                    <td>
+                    <td data-label="Department">
                       <div className="flex flex-col gap-0.5">
                         <span className="font-semibold text-xs text-neutral-800">{emp.designation}</span>
                         <span className="text-[11px] text-neutral-500">{emp.department}</span>
@@ -301,14 +303,14 @@ export const ArchivedEmployeesPage = () => {
                     </td>
 
                     {/* Archival Reason */}
-                    <td>
+                    <td data-label="Reason">
                       <span className="text-xs text-neutral-700 italic bg-amber-50 px-2 py-1 rounded border border-amber-200 block max-w-xs truncate">
                         {emp.deleteReason || 'Archived by Administrator'}
                       </span>
                     </td>
 
                     {/* Deleted Date & Actor */}
-                    <td>
+                    <td data-label="Archived On">
                       <div className="flex flex-col gap-0.5 text-xs">
                         <span className="text-neutral-700 font-medium">
                           {emp.deletedAt ? new Date(emp.deletedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
@@ -320,7 +322,7 @@ export const ArchivedEmployeesPage = () => {
                     </td>
 
                     {/* Actions */}
-                    <td>
+                    <td data-label="Actions">
                       <div className="staff-row-actions justify-end">
                         <button
                           type="button"

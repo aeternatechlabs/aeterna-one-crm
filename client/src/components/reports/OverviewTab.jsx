@@ -107,9 +107,9 @@ export const OverviewTab = ({ overview, loading }) => {
                 {destinations.length > 0 ? (
                   destinations.map((d) => (
                     <tr key={d.country}>
-                      <td style={{ fontWeight: 700 }}>{d.country}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 800 }}>{d.count}</td>
-                      <td style={{ textAlign: 'right', color: 'var(--color-gold-700)', fontWeight: 700 }}>
+                      <td data-label="Country" style={{ fontWeight: 700 }}>{d.country}</td>
+                      <td data-label="Enquiries" style={{ textAlign: 'right', fontWeight: 800 }}>{d.count}</td>
+                      <td data-label="Share %" style={{ textAlign: 'right', color: 'var(--color-gold-700)', fontWeight: 700 }}>
                         {d.percentage}%
                       </td>
                     </tr>
@@ -147,9 +147,9 @@ export const OverviewTab = ({ overview, loading }) => {
                 {sources.length > 0 ? (
                   sources.map((s) => (
                     <tr key={s.source}>
-                      <td style={{ fontWeight: 700 }}>{s.source}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 800 }}>{s.count}</td>
-                      <td style={{ textAlign: 'right', color: 'var(--color-gold-700)', fontWeight: 700 }}>
+                      <td data-label="Channel" style={{ fontWeight: 700 }}>{s.source}</td>
+                      <td data-label="Leads" style={{ textAlign: 'right', fontWeight: 800 }}>{s.count}</td>
+                      <td data-label="Share %" style={{ textAlign: 'right', color: 'var(--color-gold-700)', fontWeight: 700 }}>
                         {s.percentage}%
                       </td>
                     </tr>

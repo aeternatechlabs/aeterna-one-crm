@@ -42,7 +42,7 @@ export async function optimisticAction({
 
   try {
     const result = await apiCall();
-    toast.success(successMsg, { id: toastId });
+    toast.success(result?.data?.message || result?.message || successMsg, { id: toastId });
     if (onSuccess) onSuccess(result);
     return result;
   } catch (err) {

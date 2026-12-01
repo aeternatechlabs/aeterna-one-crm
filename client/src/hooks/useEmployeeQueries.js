@@ -67,49 +67,114 @@ export const useEmployees = (filters = {}, queryOptions = {}) => {
 export const useEmployeeMutations = () => {
   const queryClient = useQueryClient();
 
-  const invalidateEmployeeCaches = () => {
-    queryClient.invalidateQueries({ queryKey: EMPLOYEE_KEYS.all });
+  const extractEmployee = (res) =>
+    res?.data?.employee || res?.employee || (res?.data?._id ? res.data : null);
+
+  const patchEmployeeLists = (updater) => {
+    queryClient.setQueriesData({ queryKey: EMPLOYEE_KEYS.lists() }, (old) => {
+      if (!old) return old;
+      if (Array.isArray(old.employees)) {
+        return updater(old);
+      }
+      if (old.data && Array.isArray(old.data.employees)) {
+        return { ...old, data: updater(old.data) };
+      }
+      return old;
+    });
   };
 
   const createMutation = useMutation({
     mutationFn: (data) => employeeService.createEmployee(data),
-    onSuccess: () => {
-      invalidateEmployeeCaches();
+    onSuccess: (res) => {
+      const created = extractEmployee(res);
+      if (!created) return;
+      patchEmployeeLists((container) => ({
+        ...container,
+        employees: [created, ...container.employees],
+        stats: container.stats
+          ? {
+              ...container.stats,
+              totalActive: (container.stats.totalActive ?? 0) + 1,
+              totalCount: (container.stats.totalCount ?? 0) + 1,
+            }
+          : container.stats,
+      }));
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => employeeService.updateEmployee(id, data),
-    onSuccess: () => {
-      invalidateEmployeeCaches();
+    onSuccess: (res, { id }) => {
+      const updated = extractEmployee(res);
+      if (!updated) return;
+      patchEmployeeLists((container) => ({
+        ...container,
+        employees: container.employees.map((e) => (e._id === id ? updated : e)),
+      }));
     },
   });
 
   const toggleStatusMutation = useMutation({
     mutationFn: ({ id, status }) => employeeService.toggleStatus(id, status),
-    onSuccess: () => {
-      invalidateEmployeeCaches();
+    onSuccess: (res, { id, status }) => {
+      const updated = extractEmployee(res);
+      patchEmployeeLists((container) => ({
+        ...container,
+        employees: container.employees.map((e) =>
+          e._id === id ? (updated || { ...e, employment_status: status }) : e
+        ),
+      }));
     },
   });
 
   const moveToTrashMutation = useMutation({
     mutationFn: ({ id, reason }) => employeeService.moveToTrash(id, reason),
-    onSuccess: () => {
-      invalidateEmployeeCaches();
+    onSuccess: (_, { id }) => {
+      patchEmployeeLists((container) => ({
+        ...container,
+        employees: container.employees.filter((e) => e._id !== id),
+        stats: container.stats
+          ? {
+              ...container.stats,
+              totalActive: Math.max(0, (container.stats.totalActive ?? 0) - 1),
+              totalTrash: (container.stats.totalTrash ?? 0) + 1,
+            }
+          : container.stats,
+      }));
     },
   });
 
   const restoreMutation = useMutation({
     mutationFn: (id) => employeeService.restoreEmployee(id),
-    onSuccess: () => {
-      invalidateEmployeeCaches();
+    onSuccess: (_, id) => {
+      patchEmployeeLists((container) => ({
+        ...container,
+        employees: container.employees.filter((e) => e._id !== id),
+        stats: container.stats
+          ? {
+              ...container.stats,
+              totalActive: (container.stats.totalActive ?? 0) + 1,
+              totalTrash: Math.max(0, (container.stats.totalTrash ?? 0) - 1),
+            }
+          : container.stats,
+      }));
     },
   });
 
   const permanentDeleteMutation = useMutation({
     mutationFn: (id) => employeeService.permanentDelete(id),
-    onSuccess: () => {
-      invalidateEmployeeCaches();
+    onSuccess: (_, id) => {
+      patchEmployeeLists((container) => ({
+        ...container,
+        employees: container.employees.filter((e) => e._id !== id),
+        stats: container.stats
+          ? {
+              ...container.stats,
+              totalTrash: Math.max(0, (container.stats.totalTrash ?? 0) - 1),
+              totalCount: Math.max(0, (container.stats.totalCount ?? 0) - 1),
+            }
+          : container.stats,
+      }));
     },
   });
 

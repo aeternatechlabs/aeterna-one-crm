@@ -13,7 +13,7 @@ const { ROLES } = require('../../config/constants');
 const router = express.Router();
 
 router.use(protect);
-router.use(requireRole(ROLES.SUPER_ADMIN));
+router.use(requireRole(ROLES.SUPER_ADMIN,ROLES.DEVELOPER));
 
 router.get('/integrations', getIntegrationSettings);
 router.post('/test-email', testEmailDispatch);

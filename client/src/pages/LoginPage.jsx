@@ -30,7 +30,7 @@ export const LoginPage = () => {
   const [resetSuccessMessage, setResetSuccessMessage] = useState('');
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const isDev = import.meta.env.DEV;
@@ -57,8 +57,10 @@ export const LoginPage = () => {
   });
 
   React.useEffect(() => {
-    if (isAuthenticated) navigate('/dashboard', { replace: true });
-  }, [isAuthenticated, navigate]);
+    if (isAuthenticated) {
+      navigate(user?.role === 'developer' ? '/developer' : '/dashboard', { replace: true });
+    }
+  }, [isAuthenticated, user, navigate]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -69,8 +71,12 @@ export const LoginPage = () => {
     }
     setSubmitting(true);
     try {
-      await login({ email, password });
-      navigate(redirectPath, { replace: true });
+      const loggedInUser = await login({ email, password });
+      const targetPath =
+        loggedInUser?.role === 'developer' && redirectPath === '/dashboard'
+          ? '/developer'
+          : redirectPath;
+      navigate(targetPath, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Authentication failed. Please verify your staff credentials.');
     } finally {
@@ -84,8 +90,12 @@ export const LoginPage = () => {
     setError('');
     setSubmitting(true);
     try {
-      await login({ email: demo.email, password: demo.password });
-      navigate(redirectPath, { replace: true });
+      const loggedInUser = await login({ email: demo.email, password: demo.password });
+      const targetPath =
+        loggedInUser?.role === 'developer' && redirectPath === '/dashboard'
+          ? '/developer'
+          : redirectPath;
+      navigate(targetPath, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Authentication failed. Please verify your credentials.');
     } finally {

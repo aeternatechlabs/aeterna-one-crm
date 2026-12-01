@@ -28,7 +28,7 @@ export const AuthProvider = ({ children }) => {
     if (!initialAuthPromise) {
       initialAuthController = new AbortController();
       initialAuthPromise = authService
-        .getCurrentUser({ signal: initialAuthController.signal })
+        .getCurrentUser({ signal: initialAuthController.signal, showSpinner: false })
         .catch(() => null);
     }
 
@@ -56,10 +56,10 @@ export const AuthProvider = ({ children }) => {
 
   // Login handler
   const login = useCallback(async (credentials) => {
-    // Abort initial session check if still in-flight
     initialAuthController?.abort();
 
     const res = await authService.login(credentials);
+
     const authenticatedUser = res.user;
     const authToken = res.token;
     const refreshToken = res.refreshToken;

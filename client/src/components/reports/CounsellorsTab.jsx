@@ -46,16 +46,16 @@ export const CounsellorsTab = ({ performance, loading }) => {
               {counsellors.length > 0 ? (
                 counsellors.map((c) => (
                   <tr key={c.counsellorId}>
-                    <td style={{ fontWeight: 800, color: 'var(--color-maroon-900)' }}>
+                    <td data-label="Counsellor" style={{ fontWeight: 800, color: 'var(--color-maroon-900)' }}>
                       {c.counsellorName}
                     </td>
-                    <td style={{ textTransform: 'capitalize', fontWeight: 600 }}>{c.branch}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{c.tasksCompleted}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{c.reachoutsCompleted}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 800, color: 'var(--color-maroon-850)' }}>
+                    <td data-label="Branch" style={{ textTransform: 'capitalize', fontWeight: 600 }}>{c.branch}</td>
+                    <td data-label="Tasks Done" style={{ textAlign: 'right', fontWeight: 700 }}>{c.tasksCompleted}</td>
+                    <td data-label="Reach-outs" style={{ textAlign: 'right', fontWeight: 700 }}>{c.reachoutsCompleted}</td>
+                    <td data-label="Daily Velocity" style={{ textAlign: 'right', fontWeight: 800, color: 'var(--color-maroon-850)' }}>
                       {c.dailyVelocity} / day
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td data-label="Target (25/day)" style={{ textAlign: 'right' }}>
                       <span
                         style={{
                           display: 'inline-block',
@@ -71,10 +71,10 @@ export const CounsellorsTab = ({ performance, loading }) => {
                         {c.velocityEfficiency}% Target
                       </span>
                     </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: '#2e7d32' }}>
+                    <td data-label="SLA Compliance" style={{ textAlign: 'right', fontWeight: 700, color: '#2e7d32' }}>
                       {c.slaComplianceRate}%
                     </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td data-label="Active Caseload" style={{ textAlign: 'right', fontWeight: 700 }}>
                       {c.activeCaseload} candidates
                     </td>
                   </tr>

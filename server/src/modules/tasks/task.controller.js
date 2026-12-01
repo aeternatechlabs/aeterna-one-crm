@@ -253,31 +253,51 @@ const createTask = asyncHandler(async (req, res) => {
   let branch = req.body.branch;
   if (req.user.role !== ROLES.SUPER_ADMIN && req.user.branch !== BRANCHES.ALL) {
     branch = req.user.branch;
-  } else if (!branch) {
-    branch = req.user.branch !== BRANCHES.ALL ? req.user.branch : BRANCHES.BENGALURU;
   }
 
   let assignedTo = req.body.assignedTo || req.user._id;
   let assignedToName = req.body.assignedToName || '';
+  let assigneeBranch = null;
 
   if (req.body.assignedTo && String(req.body.assignedTo) !== String(req.user._id)) {
     if (req.user.role === ROLES.COUNSELLOR) {
       throw new ApiError(403, 'Access denied: Counsellors cannot assign tasks to other staff members.');
     }
-    const assignee = await User.findById(req.body.assignedTo).select('name branch').lean();
+    const assignee = await User.findById(req.body.assignedTo).select('name branch isActive').lean();
     if (!assignee) {
       throw new ApiError(404, 'Assigned staff user not found.');
     }
+    if (assignee.isActive === false) {
+      throw new ApiError(400, 'Cannot assign task to an inactive staff user.');
+    }
+    assigneeBranch = assignee.branch;
+    const effectiveBranch =
+      branch && branch !== BRANCHES.ALL
+        ? branch
+        : assignee.branch && assignee.branch !== BRANCHES.ALL
+        ? assignee.branch
+        : BRANCHES.BENGALURU;
+
     if (
       req.user.role !== ROLES.SUPER_ADMIN &&
-      assignee.branch !== branch &&
+      assignee.branch !== effectiveBranch &&
       assignee.branch !== BRANCHES.ALL
     ) {
       throw new ApiError(400, 'Cannot assign task to staff in a different branch.');
     }
+    branch = effectiveBranch;
     assignedToName = assignee.name;
   } else if (!assignedToName) {
     assignedToName = req.user.name;
+  }
+
+  if (!branch || branch === BRANCHES.ALL) {
+    branch =
+      assigneeBranch && assigneeBranch !== BRANCHES.ALL
+        ? assigneeBranch
+        : req.user.branch !== BRANCHES.ALL
+        ? req.user.branch
+        : BRANCHES.BENGALURU;
   }
 
   const taskData = {

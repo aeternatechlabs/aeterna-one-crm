@@ -1,3 +1,7 @@
+export function getServerMessage(res, fallback = '') {
+  return res?.data?.message || res?.message || fallback;
+}
+
 /**
  * Translates HTTP status codes and backend error messages into friendly user notices
  */
@@ -5,7 +9,10 @@ export function getFriendlyErrorMessage(error, fallback = 'An unexpected error o
   if (!error) return fallback;
 
   // Direct backend response message
-  const backendMessage = error.response?.data?.message;
+  const backendMessage =
+    error.response?.data?.message ||
+    error.response?.data?.data?.message ||
+    error.response?.data?.error;
 
   // Status code based fallback
   const status = error.response?.status;

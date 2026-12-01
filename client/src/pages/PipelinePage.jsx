@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePipeline } from '../hooks/usePipelineQueries';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   useUpdateStudentStage,
   useToggleDocumentVerification,
@@ -93,6 +94,7 @@ export const PipelinePage = () => {
     isSuperAdmin ? 'all' : user?.branch || BRANCHES.BENGALURU
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebouncedValue(searchQuery, 350);
   const [activeGroup, setActiveGroup] = useState('all');
   const [simulateError, setSimulateError] = useState(false);
 
@@ -105,10 +107,13 @@ export const PipelinePage = () => {
   });
 
   // Query Hook (TanStack Query Cache - Rule 12)
-  const filters = {
-    branch: selectedBranch,
-    search: searchQuery,
-  };
+  const filters = useMemo(
+    () => ({
+      branch: selectedBranch,
+      search: debouncedSearch.trim(),
+    }),
+    [selectedBranch, debouncedSearch]
+  );
   const {
     studentsByStage,
     stats,
@@ -247,59 +252,61 @@ export const PipelinePage = () => {
         />
       </div>
 
-      {/* Interactive Testing & Simulation Banner */}
-      <div className="pipeline-simulation-banner">
-        <div className="simulation-banner-info">
-          <div className="simulation-banner-title">
-            <Zap size={18} strokeWidth={2.2} className="simulation-pulse-icon" />
-            <span>Optimistic Transitions & Automatic Revert Engine</span>
+      {/* Interactive Testing & Simulation Banner (Development Mode Only) */}
+      {import.meta.env.DEV && (
+        <div className="pipeline-simulation-banner">
+          <div className="simulation-banner-info">
+            <div className="simulation-banner-title">
+              <Zap size={18} strokeWidth={2.2} className="simulation-pulse-icon" />
+              <span>Optimistic Transitions & Automatic Revert Engine</span>
+            </div>
+            <p className="simulation-banner-desc">
+              Candidate stage moves update <strong>visually instantaneously</strong> in the UI. If backend validation fails, the change automatically rolls back to the previous column with an explanation toast.
+            </p>
+            <div className="simulation-test-steps">
+              <span className="simulation-step-tag">
+                <strong>Test Case 1:</strong> Try moving <em>Aarav Sharma</em> (Docs Pending) from <strong>Shortlisted → Application Submitted</strong>. Backend rejects unverified documents and reverts instantly!
+              </span>
+              <span className="simulation-step-tag">
+                <strong>Test Case 2:</strong> Click <em>Mark Verified</em> on Aarav, then advance — transition succeeds!
+              </span>
+            </div>
           </div>
-          <p className="simulation-banner-desc">
-            Candidate stage moves update <strong>visually instantaneously</strong> in the UI. If backend validation fails, the change automatically rolls back to the previous column with an explanation toast.
-          </p>
-          <div className="simulation-test-steps">
-            <span className="simulation-step-tag">
-              <strong>Test Case 1:</strong> Try moving <em>Aarav Sharma</em> (Docs Pending) from <strong>Shortlisted → Application Submitted</strong>. Backend rejects unverified documents and reverts instantly!
-            </span>
-            <span className="simulation-step-tag">
-              <strong>Test Case 2:</strong> Click <em>Mark Verified</em> on Aarav, then advance — transition succeeds!
-            </span>
-          </div>
-        </div>
 
-        {/* Global Validation Error Simulation Toggle */}
-        <div className="simulation-toggle-box">
-          <label className="simulation-toggle-label" htmlFor="simulate-error-switch">
-            <input
-              id="simulate-error-switch"
-              type="checkbox"
-              className="simulation-checkbox"
-              checked={simulateError}
-              onChange={(e) => setSimulateError(e.target.checked)}
-            />
-            <span className="simulation-toggle-text">
-              Simulate Backend 400 Failure
+          {/* Global Validation Error Simulation Toggle */}
+          <div className="simulation-toggle-box">
+            <label className="simulation-toggle-label" htmlFor="simulate-error-switch">
+              <input
+                id="simulate-error-switch"
+                type="checkbox"
+                className="simulation-checkbox"
+                checked={simulateError}
+                onChange={(e) => setSimulateError(e.target.checked)}
+              />
+              <span className="simulation-toggle-text">
+                Simulate Backend 400 Failure
+              </span>
+            </label>
+            <span
+              className={`simulation-mode-badge ${
+                simulateError ? 'mode-active' : 'mode-inactive'
+              }`}
+            >
+              {simulateError ? (
+                <>
+                  <AlertTriangle size={12} strokeWidth={2.5} className="mr-1 inline" />
+                  <span>SIMULATING REJECTION</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={12} strokeWidth={2.5} className="mr-1 inline" />
+                  <span>NORMAL MODE</span>
+                </>
+              )}
             </span>
-          </label>
-          <span
-            className={`simulation-mode-badge ${
-              simulateError ? 'mode-active' : 'mode-inactive'
-            }`}
-          >
-            {simulateError ? (
-              <>
-                <AlertTriangle size={12} strokeWidth={2.5} className="mr-1 inline" />
-                <span>SIMULATING REJECTION</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 size={12} strokeWidth={2.5} className="mr-1 inline" />
-                <span>NORMAL MODE</span>
-              </>
-            )}
-          </span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Control Bar: Filters & Search */}
       <div className="pipeline-controls-bar">

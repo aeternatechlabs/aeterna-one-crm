@@ -25,9 +25,11 @@ const PERMITTED_ROLES = [
   ROLES.APPLICATION_OFFICER,
 ];
 
-router.get('/', requireRole(...PERMITTED_ROLES), getInstitutions);
-router.get('/stats', requireRole(...PERMITTED_ROLES), getInstitutionStats);
-router.get('/:id', requireRole(...PERMITTED_ROLES), getInstitution);
+const READ_ROLES = [...PERMITTED_ROLES, ROLES.DEVELOPER];
+
+router.get('/', requireRole(...READ_ROLES), getInstitutions);
+router.get('/stats', requireRole(...READ_ROLES), getInstitutionStats);
+router.get('/:id', requireRole(...READ_ROLES), getInstitution);
 router.post('/', requireRole(...PERMITTED_ROLES), createInstitution);
 router.put('/:id', requireRole(...PERMITTED_ROLES), updateInstitution);
 router.delete('/:id', requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER), deleteInstitution);

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { showSpinner, hideSpinner } from '../utils/spinner';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
@@ -21,6 +22,16 @@ api.interceptors.request.use(
     } catch (_) {}
 
     const method = config.method?.toLowerCase();
+    const shouldSpin =
+      config.showSpinner !== undefined
+        ? Boolean(config.showSpinner)
+        : method === 'get';
+
+    if (shouldSpin) {
+      config._spinnerTracked = true;
+      showSpinner();
+    }
+
     if (['get', 'head'].includes(method) || (method === 'delete' && !config.data)) {
       if (config.headers) {
         delete config.headers['Content-Type'];
@@ -33,14 +44,30 @@ api.interceptors.request.use(
     }
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    if (error?.config?._spinnerTracked) {
+      error.config._spinnerTracked = false;
+      hideSpinner();
+    }
+    return Promise.reject(error);
+  }
 );
 
 // Response interceptor: handle 401 unauthorized & automatic token refresh
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response?.config?._spinnerTracked) {
+      response.config._spinnerTracked = false;
+      hideSpinner();
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
+    if (originalRequest?._spinnerTracked) {
+      originalRequest._spinnerTracked = false;
+      hideSpinner();
+    }
     if (
       error.response &&
       error.response.status === 401 &&
@@ -56,6 +83,9 @@ api.interceptors.response.use(
         const newRefreshToken = refreshRes?.data?.refreshToken || refreshRes?.refreshToken;
         if (newToken && typeof window !== 'undefined') {
           localStorage.setItem('aeterna_token', newToken);
+        }
+        if (newToken && originalRequest?.headers) {
+          originalRequest.headers['Authorization'] = `Bearer ${newToken}`;
         }
         if (newRefreshToken && typeof window !== 'undefined') {
           localStorage.setItem('aeterna_refresh_token', newRefreshToken);

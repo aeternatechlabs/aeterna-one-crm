@@ -7,7 +7,6 @@ const {
   sanitizeSubject,
   classifyResendError,
 } = require('../src/services/email/providers/resend.provider');
-const { GmailRollbackProvider } = require('../src/services/email/providers/gmail.provider');
 const { getEmailProvider } = require('../src/services/email/email.factory');
 const {
   sendEmail,
@@ -212,31 +211,15 @@ describe('Aeterna CRM — Resend Email Architecture & Integration Suite', () => 
     assert.ok(Lead.schema);
   });
 
-  // 11. Gmail rollback provider
-  it('11. provides functional Gmail rollback provider when EMAIL_PROVIDER=gmail', async () => {
-    process.env.EMAIL_PROVIDER = 'gmail';
-    const provider = getEmailProvider();
-    assert.equal(provider.name, 'gmail');
-
-    const result = await provider.sendEmail({
-      to: 'staff@aeterna.com',
-      subject: 'Rollback Verification',
-      html: '<p>Rollback test</p>',
-    });
-
-    assert.equal(result.success, true);
-    assert.ok(result.provider.includes('gmail'));
-  });
-
-  // 12. Unauthorized email requests / RBAC isolation
-  it('12. enforces factory provider selection via EMAIL_PROVIDER environment variable', () => {
+  // 11. Factory provider selection via EMAIL_PROVIDER
+  it('11. enforces factory provider selection via EMAIL_PROVIDER environment variable', () => {
     process.env.EMAIL_PROVIDER = 'resend';
     process.env.RESEND_API_KEY = 're_factory_key_test';
     const resendProv = getEmailProvider();
     assert.equal(resendProv.name, 'resend');
 
-    process.env.EMAIL_PROVIDER = 'gmail';
-    const gmailProv = getEmailProvider();
-    assert.equal(gmailProv.name, 'gmail');
+    process.env.EMAIL_PROVIDER = 'development';
+    const devProv = getEmailProvider();
+    assert.equal(devProv.name, 'development');
   });
 });

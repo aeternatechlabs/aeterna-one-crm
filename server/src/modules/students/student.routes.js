@@ -26,10 +26,10 @@ router.use(pipelineLimiter);
 router.use(protect);
 router.use(requireBranchAccess());
 
-// 1. List Student Profiles: Super Admin, Branch Manager, Counsellor, Application Officer (Marketing strictly 403)
+// 1. List Student Profiles: Super Admin, Branch Manager, Counsellor, Application Officer, Developer (Marketing strictly 403)
 router.get(
   '/',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER, ROLES.DEVELOPER),
   getStudents
 );
 
@@ -40,10 +40,10 @@ router.post(
   convertLead
 );
 
-// 3. Get Student Profile by ID: Super Admin, Branch Manager, Counsellor, Application Officer
+// 3. Get Student Profile by ID: Super Admin, Branch Manager, Counsellor, Application Officer, Developer
 router.get(
   '/:id',
-  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER),
+  requireRole(ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER, ROLES.COUNSELLOR, ROLES.APPLICATION_OFFICER, ROLES.DEVELOPER),
   getStudentById
 );
 

@@ -102,9 +102,35 @@ export const useUpdateStudent = () => {
 
   return useMutation({
     mutationFn: ({ id, data }) => studentService.updateStudent(id, data),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: STUDENT_KEYS.detail(variables.id) });
-      queryClient.invalidateQueries({ queryKey: STUDENT_KEYS.lists() });
+    onSuccess: (res, variables) => {
+      const updated = res?.data?.student || res?.student || (res?.data?._id ? res.data : null);
+      if (!updated) return;
+
+      queryClient.setQueryData(STUDENT_KEYS.detail(variables.id), (old) => {
+        if (!old) return { student: updated };
+        if (old.data?.student) return { ...old, data: { ...old.data, student: updated } };
+        return { ...old, student: updated };
+      });
+
+      queryClient.setQueriesData({ queryKey: STUDENT_KEYS.lists() }, (old) => {
+        if (!old) return old;
+        if (Array.isArray(old.students)) {
+          return {
+            ...old,
+            students: old.students.map((s) => (s._id === variables.id ? updated : s)),
+          };
+        }
+        if (old.data && Array.isArray(old.data.students)) {
+          return {
+            ...old,
+            data: {
+              ...old.data,
+              students: old.data.students.map((s) => (s._id === variables.id ? updated : s)),
+            },
+          };
+        }
+        return old;
+      });
     },
   });
 };
@@ -117,8 +143,24 @@ export const useAddStudentNote = () => {
 
   return useMutation({
     mutationFn: ({ id, noteData }) => studentService.addStudentNote(id, noteData),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: STUDENT_KEYS.detail(variables.id) });
+    onSuccess: (res, variables) => {
+      const addedNote = res?.data?.note || res?.note;
+      if (!addedNote) return;
+
+      queryClient.setQueryData(STUDENT_KEYS.detail(variables.id), (old) => {
+        if (!old) return old;
+        const appendNote = (student) => ({
+          ...student,
+          notes: [...(student?.notes || []), addedNote],
+        });
+        if (old.data?.student) {
+          return { ...old, data: { ...old.data, student: appendNote(old.data.student) } };
+        }
+        if (old.student) {
+          return { ...old, student: appendNote(old.student) };
+        }
+        return old;
+      });
     },
   });
 };
