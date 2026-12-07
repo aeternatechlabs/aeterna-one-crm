@@ -12,6 +12,7 @@ import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
+import { SmartExportModal } from '../components/exports/SmartExportModal';
 import { BRANCHES, ROLES } from '../config/constants';
 import toast from 'react-hot-toast';
 
@@ -30,6 +31,9 @@ export const Student360Page = () => {
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [page, setPage] = useState(1);
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const canExportStudents =
+    user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.BRANCH_MANAGER;
 
   // Sync URL params with local state
   useEffect(() => {
@@ -170,7 +174,16 @@ export const Student360Page = () => {
                   Complete candidate dossiers, academic histories, document vaults, and consultation tracking.
                 </p>
               </div>
-              <div className="directory-stats-badge">
+              <div className="directory-stats-badge flex items-center gap-2">
+                {canExportStudents && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowExportModal(true)}
+                  >
+                    Export Students
+                  </Button>
+                )}
                 <Badge variant="primary" size="lg">
                   {pagination?.total || 0} Total Profiles
                 </Badge>
@@ -318,6 +331,12 @@ export const Student360Page = () => {
           )}
         </div>
       )}
+
+      <SmartExportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        module="students"
+      />
     </div>
   );
 };

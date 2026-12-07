@@ -37,6 +37,11 @@ npm --prefix client test          # vitest run
 | `day37-42-vault-storage-checklist` | none (in-memory file magic bytes, storage adapter, signed tokens, verification gate, 18 tests) |
 | `day44-vault-security-regression` | none (in-memory IDOR checks, cross-branch containment, adversarial MIME spoofing, audit immutability, 11 tests) |
 | `day45-b3-independent-verification` | none (in-memory release gate suite, profile masking, test scores, storage tokens, pipeline gate sync, 14 tests) |
+| `org-lead-trash-integration` | mocked Mongoose models (organization/lead integration & centralized trash) |
+| `notifications-rbac` | mocked Mongoose models (role/branch notification scoping & RBAC) |
+| `smart-export` | mocked Mongoose models + real pure-Node CSV/XLSX buffer generation (5 tests) |
+| `user-settings-avatar` | mocked Mongoose models + real PNG→WebP binary conversion via Pillow (6 tests) |
+| `dashboard-trends` | mocked Mongoose counts (real up/down/neutral KPI trend calculation, 1 test) |
 | `opencode-http-auth` | `aeterna_one_crm_test` |
 | `opencode-rbac-matrix` | `aeterna_one_crm_test_rbac` |
 | `opencode-branch-isolation` | `aeterna_one_crm_test_branch` |

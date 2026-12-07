@@ -101,3 +101,21 @@ The table below catalogs adversarial attack vectors against branch isolation, th
      throw new ApiError(403, 'Unauthorized to modify student records outside your assigned branch.');
    }
    ```
+
+
+---
+
+## 3. Recent Module Endpoints & RBAC Updates (Dec 2026)
+
+| Endpoint & HTTP Method | Target Action | Backend Enforcement | Frontend Policy / Notes |
+| :--- | :--- | :--- | :--- |
+| `PATCH /api/v1/auth/me/profile` | Update own `name` & `phone` | `protect` (All roles; `role`/`branch`/`email`/`isActive` ignored) | `ProfileSecurityTab.jsx` (`/settings`) |
+| `PATCH /api/v1/auth/me/preferences` | Update personal & notification prefs | `protect` (All roles; strict enum/boolean allowlist) | `NotificationPrefsTab.jsx`, `WorkspacePrefsTab.jsx` |
+| `POST /api/v1/auth/me/avatar` | Upload & convert DP to WebP binary | `protect` (All roles; magic-byte + 5 MB cap) | `ProfileSecurityTab.jsx` |
+| `DELETE /api/v1/auth/me/avatar` | Remove own DP | `protect` (All roles) | `ProfileSecurityTab.jsx` |
+| `POST /api/v1/auth/logout-all` | Invalidate all device sessions | `protect` (All roles; increments `tokenVersion`) | `ProfileSecurityTab.jsx` |
+| `GET /api/v1/users/:id/avatar` | Serve user WebP DP | Public read-only (`ObjectId` validated, `CORP: cross-origin`) | `getUserAvatarUrl()` (`VITE_API_BASE_URL`) |
+| `GET/POST/DELETE /api/v1/exports/*` | Smart Student & Lead Exports | `protect` + `requirePermission(module, 'export')` + `requireBranchAccess()` | `students.export` (`super_admin`, `branch_manager`); `leads.export` |
+| `GET/POST/DELETE /api/v1/trash/*` | Centralized Trash Management | `protect` + role & branch scoping | `TrashManagementPage.jsx` (`/trash`) |
+| `GET/PATCH /api/v1/notifications/*` | Role & branch notifications | `protect` (strict recipient `req.user._id` ownership) | `Header.jsx` notification bell |
+| `GET /api/v1/settings/integrations` | `.env` status & R2/Resend probes | `protect` + `requireRole('super_admin', 'developer')` | Admin-only tabs in `/settings`; personal tabs open to all roles |

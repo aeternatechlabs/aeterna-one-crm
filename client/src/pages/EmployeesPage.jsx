@@ -33,32 +33,14 @@ import { useEmployees, useEmployeeMutations } from '../hooks/useEmployeeQueries'
 import { Modal } from '../components/common/Modal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
+import { getUserAvatarUrl } from '../utils/avatarUrl';
 import '../styles/employees.css';
 
-export const AVATAR_OPTIONS = [
-  { id: 'counsellor_f1', url: '/staff/avatar-counsellor-f1.jpg', label: 'Senior Counsellor' },
-  { id: 'manager_m1', url: '/staff/avatar-manager-m1.jpg', label: 'Branch Director' },
-  { id: 'admissions_f2', url: '/staff/avatar-admissions-f2.jpg', label: 'Admissions Officer' },
-  { id: 'visa_m2', url: '/staff/avatar-visa-m2.jpg', label: 'Visa Specialist' },
-];
-
 export const getStaffAvatar = (emp) => {
-  if (emp?.profile_photo) return emp.profile_photo;
-  const role = emp?.role || '';
-  const code = emp?.employee_code || '';
-  if (role === ROLES.BRANCH_MANAGER || role.includes('manager')) return '/staff/avatar-manager-m1.jpg';
-  if (role === ROLES.COUNSELLOR || role.includes('counsellor')) return '/staff/avatar-counsellor-f1.jpg';
-  if (role === ROLES.APPLICATION_OFFICER || role.includes('application') || role.includes('admission')) return '/staff/avatar-admissions-f2.jpg';
-  if (role === ROLES.MARKETING || role.includes('marketing') || role.includes('visa')) return '/staff/avatar-visa-m2.jpg';
-
-  const charSum = code.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-  const defaultList = [
-    '/staff/avatar-counsellor-f1.jpg',
-    '/staff/avatar-manager-m1.jpg',
-    '/staff/avatar-admissions-f2.jpg',
-    '/staff/avatar-visa-m2.jpg',
-  ];
-  return defaultList[charSum % defaultList.length];
+  const userObj = emp?.user_id;
+  const userId = typeof userObj === 'object' ? userObj?._id : userObj;
+  const avatarUpdatedAt = typeof userObj === 'object' ? userObj?.avatarUpdatedAt : emp?.avatarUpdatedAt;
+  return getUserAvatarUrl(userId, avatarUpdatedAt);
 };
 
 const DEFAULT_FORM = {
@@ -77,7 +59,6 @@ const DEFAULT_FORM = {
   designation: 'Education Counsellor',
   employment_status: 'Active',
   password: 'Password@123',
-  profile_photo: '/staff/avatar-counsellor-f1.jpg',
 };
 
 const DEPARTMENTS = [
@@ -178,7 +159,6 @@ export const EmployeesPage = () => {
       ...DEFAULT_FORM,
       employee_code: randomCode,
       joining_date: new Date().toISOString().split('T')[0],
-      profile_photo: '/staff/avatar-counsellor-f1.jpg',
     });
     setCreatedCredentials(null);
     setShowModal(true);
@@ -206,7 +186,6 @@ export const EmployeesPage = () => {
       department: emp.department || 'Counselling & Admissions',
       designation: emp.designation || 'Education Counsellor',
       employment_status: emp.employment_status || 'Active',
-      profile_photo: emp.profile_photo || getStaffAvatar(emp),
       password: '',
     });
     setCreatedCredentials(null);
@@ -227,7 +206,6 @@ export const EmployeesPage = () => {
         department: form.department,
         designation: form.designation,
         employment_status: form.employment_status,
-        profile_photo: form.profile_photo || undefined,
         joining_date: form.joining_date ? form.joining_date : undefined,
         contact_info: {
           phone: form.phone.trim(),
@@ -574,20 +552,28 @@ export const EmployeesPage = () => {
                       <td data-label="Staff Member">
                         <div className="staff-member-cell">
                           <div className="staff-avatar-wrap">
-                            <img
-                              src={getStaffAvatar(emp)}
-                              alt={`${emp.first_name} ${emp.last_name}`}
-                              className="staff-avatar-img"
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                                if (e.currentTarget.nextElementSibling) {
-                                  e.currentTarget.nextElementSibling.style.display = 'flex';
-                                }
-                              }}
-                            />
-                            <div className="staff-monogram" style={{ display: 'none' }}>
-                              {getInitials(emp.first_name, emp.last_name)}
-                            </div>
+                            {getStaffAvatar(emp) ? (
+                              <>
+                                <img
+                                  src={getStaffAvatar(emp)}
+                                  alt={`${emp.first_name} ${emp.last_name}`}
+                                  className="staff-avatar-img"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                    if (e.currentTarget.nextElementSibling) {
+                                      e.currentTarget.nextElementSibling.style.display = 'flex';
+                                    }
+                                  }}
+                                />
+                                <div className="staff-monogram" style={{ display: 'none' }}>
+                                  {getInitials(emp.first_name, emp.last_name)}
+                                </div>
+                              </>
+                            ) : (
+                              <div className="staff-monogram">
+                                {getInitials(emp.first_name, emp.last_name)}
+                              </div>
+                            )}
                             <span
                               className={`staff-presence-dot ${
                                 emp.employment_status === 'Active'
@@ -725,20 +711,28 @@ export const EmployeesPage = () => {
 
                     <div className="staff-card-header">
                       <div className="staff-card-avatar-wrap">
-                        <img
-                          src={avatarUrl}
-                          alt={`${emp.first_name} ${emp.last_name}`}
-                          className="staff-card-avatar-img"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                            if (e.currentTarget.nextElementSibling) {
-                              e.currentTarget.nextElementSibling.style.display = 'flex';
-                            }
-                          }}
-                        />
-                        <div className="staff-monogram" style={{ display: 'none', width: '100%', height: '100%' }}>
-                          {getInitials(emp.first_name, emp.last_name)}
-                        </div>
+                        {avatarUrl ? (
+                          <>
+                            <img
+                              src={avatarUrl}
+                              alt={`${emp.first_name} ${emp.last_name}`}
+                              className="staff-card-avatar-img"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                                if (e.currentTarget.nextElementSibling) {
+                                  e.currentTarget.nextElementSibling.style.display = 'flex';
+                                }
+                              }}
+                            />
+                            <div className="staff-monogram" style={{ display: 'none', width: '100%', height: '100%' }}>
+                              {getInitials(emp.first_name, emp.last_name)}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="staff-monogram" style={{ width: '100%', height: '100%' }}>
+                            {getInitials(emp.first_name, emp.last_name)}
+                          </div>
+                        )}
                         <span
                           className={`staff-presence-dot ${
                             emp.employment_status === 'Active'
@@ -969,42 +963,6 @@ export const EmployeesPage = () => {
                   <span>Personal & Contact Information</span>
                 </div>
                 <span className="form-section-badge">Identity & Bio</span>
-              </div>
-
-              {/* Advisor Profile Avatar Selector */}
-              <div className="avatar-selector-section">
-                <div className="avatar-selector-header">
-                  <div className="avatar-selector-label">
-                    <Sparkles size={13} style={{ color: 'var(--color-maroon-800)' }} />
-                    <span>Select Advisor Profile Photo</span>
-                  </div>
-                  <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider">Karnataka Faculty Avatars</span>
-                </div>
-
-                <div className="avatar-picker-chips">
-                  {AVATAR_OPTIONS.map((av) => {
-                    const isSelected = form.profile_photo === av.url;
-                    return (
-                      <button
-                        key={av.id}
-                        type="button"
-                        className={`avatar-chip-item ${isSelected ? 'selected' : ''}`}
-                        onClick={() => setForm({ ...form, profile_photo: av.url })}
-                        title={`Select ${av.label}`}
-                      >
-                        <div className="avatar-chip-img-wrap">
-                          <img src={av.url} alt={av.label} className="avatar-chip-img" />
-                          {isSelected && (
-                            <span className="avatar-chip-check">
-                              <Check size={10} strokeWidth={3} />
-                            </span>
-                          )}
-                        </div>
-                        <span className="avatar-chip-title">{av.label.split(' ')[0]}</span>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               <div className="form-grid-2">

@@ -3,19 +3,14 @@ import { Link } from 'react-router-dom';
 import {
   Shield,
   Lock,
-  Unlock,
   CheckCircle,
   XCircle,
   AlertCircle,
   RefreshCw,
   Key,
   Users,
-  BarChart3,
   Settings as SettingsIcon,
-  Play,
   Layers,
-  FileCheck,
-  CheckSquare,
   Cloud,
   Mail,
   HardDrive,
@@ -24,78 +19,33 @@ import {
   AlertTriangle,
   Database,
   Sparkles,
+  User,
+  Bell,
+  Sliders,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { ProfileSecurityTab } from '../components/settings/ProfileSecurityTab';
+import { NotificationPrefsTab } from '../components/settings/NotificationPrefsTab';
+import { WorkspacePrefsTab } from '../components/settings/WorkspacePrefsTab';
+import { MyAccessSummaryTab } from '../components/settings/MyAccessSummaryTab';
 import {
   ROLES,
   ROLE_LABELS,
   ROLE_DESCRIPTIONS,
   ROLE_PERMISSIONS,
   hasPermission,
-  can,
   getRolePermissions,
 } from '../config/roles';
-import toast from 'react-hot-toast';
-import { Modal } from '../components/common/Modal';
 import { authService } from '../services/auth.service';
 import { settingsService } from '../services/settings.service';
 import '../styles/settings.css';
 
-const SAMPLE_ACTIONS = [
-  {
-    id: 'verify_docs',
-    title: 'Verify Student Document',
-    desc: 'Review and approve KYC / academic certificates in document vault',
-    resource: 'students',
-    action: 'verifyDocs',
-    icon: FileCheck,
-  },
-  {
-    id: 'move_stage',
-    title: 'Move Pipeline Stage',
-    desc: 'Transition student enquiry from Shortlisted to Application Submitted',
-    resource: 'pipeline',
-    action: 'moveStage',
-    icon: Layers,
-  },
-  {
-    id: 'complete_task',
-    title: 'Complete Counseling Task',
-    desc: 'Record verified WhatsApp or phone reach-out and close task',
-    resource: 'tasks',
-    action: 'complete',
-    icon: CheckSquare,
-  },
-  {
-    id: 'export_reports',
-    title: 'Export Multi-Branch Reports',
-    desc: 'Download cross-branch scorecards and conversion funnel PDF/CSV',
-    resource: 'reports',
-    action: 'export',
-    icon: BarChart3,
-  },
-  {
-    id: 'manage_staff',
-    title: 'Provision Staff User',
-    desc: 'Register new education counsellors and assign branch roles',
-    resource: 'settings',
-    action: 'manageStaff',
-    icon: Users,
-  },
-  {
-    id: 'delete_docs',
-    title: 'Delete Student Document',
-    desc: 'Permanently remove candidate identification or financial documents',
-    resource: 'students',
-    action: 'deleteDocs',
-    icon: Lock,
-  },
-];
-
 export const SettingsPage = () => {
-  const { user } = useAuth();
+  const { user, updateUser, logout } = useAuth();
+  const isPrivilegedAdmin = user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.DEVELOPER;
 
-  const [activeTab, setActiveTab] = useState('tester'); // 'tester' | 'matrix' | 'simulator'
+  const [activeTab, setActiveTab] = useState('profile');
   const [selectedRole, setSelectedRole] = useState(user?.role || ROLES.SUPER_ADMIN);
   const [selectedResource, setSelectedResource] = useState('students');
   const [selectedAction, setSelectedAction] = useState('verifyDocs');
@@ -103,7 +53,6 @@ export const SettingsPage = () => {
   const [evaluating, setEvaluating] = useState(false);
   const [backendResult, setBackendResult] = useState(null);
   const [backendError, setBackendError] = useState(null);
-  const [simulationLogs, setSimulationLogs] = useState([]);
 
   // Integrations & Cloud Storage State
   const [integrations, setIntegrations] = useState(null);
@@ -113,15 +62,6 @@ export const SettingsPage = () => {
   const [testEmailResult, setTestEmailResult] = useState(null);
   const [testingStorage, setTestingStorage] = useState(false);
   const [testStorageResult, setTestStorageResult] = useState(null);
-
-  const [showResendModal, setShowResendModal] = useState(false);
-  const [connectingResend, setConnectingResend] = useState(false);
-  const [disconnectingResend, setDisconnectingResend] = useState(false);
-  const [resendForm, setResendForm] = useState({
-    apiKey: '',
-    senderEmail: 'noreply@mydomain.com',
-    displayName: 'Aeterna Education Consultancy',
-  });
 
   const fetchIntegrations = async () => {
     setLoadingIntegrations(true);
@@ -136,7 +76,6 @@ export const SettingsPage = () => {
           provider: 'development_relay',
           senderEmail: 'noreply@mydomain.com',
           senderName: 'Aeterna Education Consultancy',
-          totalEmailsSent: 0,
         },
         cloudflareR2: {
           isConfigured: false,
@@ -160,58 +99,19 @@ export const SettingsPage = () => {
   };
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && isPrivilegedAdmin) {
       const params = new URLSearchParams(window.location.search);
       if (params.get('tab') === 'integrations') {
         setActiveTab('integrations');
         fetchIntegrations();
       }
     }
-  }, []);
+  }, [isPrivilegedAdmin]);
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
     if (tab === 'integrations' && !integrations) {
       fetchIntegrations();
-    }
-  };
-
-  const handleConnectResend = async (e) => {
-    if (e) e.preventDefault();
-    if (!resendForm.apiKey || !resendForm.apiKey.trim()) {
-      toast.error('Please enter your Resend API Key (re_...)');
-      return;
-    }
-    if (!resendForm.senderEmail || !resendForm.senderEmail.includes('@')) {
-      toast.error('Please enter a valid sender email (e.g. noreply@mydomain.com)');
-      return;
-    }
-    setConnectingResend(true);
-    try {
-      const res = await settingsService.connectResend(resendForm);
-      toast.success(res?.data?.message || res?.message || 'Resend email service configured successfully!');
-      setShowResendModal(false);
-      fetchIntegrations();
-    } catch (err) {
-      toast.error(err?.friendlyMessage || err?.response?.data?.message || err?.message || 'Failed to configure Resend email service');
-    } finally {
-      setConnectingResend(false);
-    }
-  };
-
-  const handleDisconnectResend = async () => {
-    if (!window.confirm('Disconnect Resend email? System emails will revert to the development simulator.')) {
-      return;
-    }
-    setDisconnectingResend(true);
-    try {
-      const res = await settingsService.disconnectResend();
-      toast.success(res?.data?.message || res?.message || 'Resend email disconnected');
-      fetchIntegrations();
-    } catch (err) {
-      toast.error(err?.friendlyMessage || err?.response?.data?.message || err?.message || 'Failed to disconnect Resend');
-    } finally {
-      setDisconnectingResend(false);
     }
   };
 
@@ -301,38 +201,6 @@ export const SettingsPage = () => {
     }
   };
 
-  // Simulate execution of a sample action
-  const handleSimulateAction = (item) => {
-    const isAllowed = can(selectedRole, item.resource, item.action);
-    const timestamp = new Date().toLocaleTimeString('en-IN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
-
-    if (isAllowed) {
-      const log = {
-        id: Date.now(),
-        time: timestamp,
-        title: item.title,
-        status: 'ALLOWED',
-        role: selectedRole,
-        msg: `Frontend guard verified role [${selectedRole}]. Action executed successfully and submitted to backend.`,
-      };
-      setSimulationLogs((prev) => [log, ...prev.slice(0, 9)]);
-    } else {
-      const log = {
-        id: Date.now(),
-        time: timestamp,
-        title: item.title,
-        status: 'BLOCKED',
-        role: selectedRole,
-        msg: `Frontend guard blocked execution! Role [${selectedRole}] is prevented on client-side before any network request was sent.`,
-      };
-      setSimulationLogs((prev) => [log, ...prev.slice(0, 9)]);
-    }
-  };
-
   return (
     <div className="settings-page-container">
       {/* 1. Header Hero Banner */}
@@ -340,23 +208,27 @@ export const SettingsPage = () => {
         <div className="settings-header-left">
           <div className="settings-badge-tag">
             <Shield size={14} strokeWidth={2.5} />
-            <span>Security Architecture & Governance</span>
+            <span>{isPrivilegedAdmin ? 'Security Architecture & Governance' : 'Account & Personal Preferences'}</span>
           </div>
-          <h1 className="settings-header-title">Settings & Access Control</h1>
+          <h1 className="settings-header-title">{isPrivilegedAdmin ? 'Settings & Access Control' : 'My Settings'}</h1>
           <p className="settings-header-subtitle">
-            Centralized Role-Based Access Control (RBAC) Matrix governing frontend presentation and backend API authorization.
+            {isPrivilegedAdmin
+              ? 'Manage your personal profile, workspace preferences, RBAC policy matrix, and cloud integrations.'
+              : 'Manage your profile photo, password, notification preferences, and workspace defaults.'}
           </p>
         </div>
 
         <div className="settings-header-right">
-          <Link
-            to="/employees"
-            className="current-role-pill hover:border-gold-500 hover:text-maroon-900 transition-colors"
-            title="Manage Staff & Employees"
-          >
-            <Users size={14} />
-            <span>Manage Employees</span>
-          </Link>
+          {user?.role === ROLES.SUPER_ADMIN && (
+            <Link
+              to="/employees"
+              className="current-role-pill hover:border-gold-500 hover:text-maroon-900 transition-colors"
+              title="Manage Staff & Employees"
+            >
+              <Users size={14} />
+              <span>Manage Employees</span>
+            </Link>
+          )}
           <div className="current-role-pill" title="Current authenticated role">
             <Key size={14} />
             <span>Active Role: {ROLE_LABELS[user?.role] || user?.role || 'Guest'}</span>
@@ -365,39 +237,76 @@ export const SettingsPage = () => {
       </section>
 
       {/* 2. Navigation Tabs */}
-      <nav className="settings-nav-tabs" aria-label="Access Control Tabs">
+      <nav className="settings-nav-tabs" aria-label="Settings Tabs">
         <button
-          className={`settings-tab-btn ${activeTab === 'tester' ? 'active' : ''}`}
-          onClick={() => handleTabChange('tester')}
+          className={`settings-tab-btn ${activeTab === 'profile' ? 'active' : ''}`}
+          onClick={() => handleTabChange('profile')}
         >
-          <Shield size={15} />
-          <span>Access Inspector & Test Form</span>
+          <User size={15} />
+          <span>Profile &amp; Security</span>
         </button>
         <button
-          className={`settings-tab-btn ${activeTab === 'simulator' ? 'active' : ''}`}
-          onClick={() => handleTabChange('simulator')}
+          className={`settings-tab-btn ${activeTab === 'notifications' ? 'active' : ''}`}
+          onClick={() => handleTabChange('notifications')}
         >
-          <Play size={15} />
-          <span>Action Guard Simulator</span>
+          <Bell size={15} />
+          <span>Notifications</span>
         </button>
         <button
-          className={`settings-tab-btn ${activeTab === 'matrix' ? 'active' : ''}`}
-          onClick={() => handleTabChange('matrix')}
+          className={`settings-tab-btn ${activeTab === 'workspace' ? 'active' : ''}`}
+          onClick={() => handleTabChange('workspace')}
         >
-          <Layers size={15} />
-          <span>Complete System Matrix</span>
+          <Sliders size={15} />
+          <span>Workspace</span>
         </button>
         <button
-          className={`settings-tab-btn ${activeTab === 'integrations' ? 'active' : ''}`}
-          onClick={() => handleTabChange('integrations')}
+          className={`settings-tab-btn ${activeTab === 'my-access' ? 'active' : ''}`}
+          onClick={() => handleTabChange('my-access')}
         >
-          <Cloud size={15} />
-          <span>Cloud & Service Integrations</span>
+          <ShieldCheck size={15} />
+          <span>My Role &amp; Access</span>
         </button>
+
+        {isPrivilegedAdmin && (
+          <>
+            <button
+              className={`settings-tab-btn ${activeTab === 'tester' ? 'active' : ''}`}
+              onClick={() => handleTabChange('tester')}
+            >
+              <Shield size={15} />
+              <span>Access Inspector &amp; Test Form</span>
+            </button>
+            <button
+              className={`settings-tab-btn ${activeTab === 'matrix' ? 'active' : ''}`}
+              onClick={() => handleTabChange('matrix')}
+            >
+              <Layers size={15} />
+              <span>Complete System Matrix</span>
+            </button>
+            <button
+              className={`settings-tab-btn ${activeTab === 'integrations' ? 'active' : ''}`}
+              onClick={() => handleTabChange('integrations')}
+            >
+              <Cloud size={15} />
+              <span>Cloud &amp; Service Integrations</span>
+            </button>
+          </>
+        )}
       </nav>
 
-      {/* 3. TAB 1: Access Inspector & Test Form */}
-      {activeTab === 'tester' && (
+      {activeTab === 'profile' && (
+        <ProfileSecurityTab user={user} onUserUpdated={updateUser} onLogout={logout} />
+      )}
+      {activeTab === 'notifications' && (
+        <NotificationPrefsTab user={user} onUserUpdated={updateUser} />
+      )}
+      {activeTab === 'workspace' && (
+        <WorkspacePrefsTab user={user} onUserUpdated={updateUser} />
+      )}
+      {activeTab === 'my-access' && <MyAccessSummaryTab user={user} />}
+
+      {/* 3. TAB (Admin): Access Inspector & Test Form */}
+      {isPrivilegedAdmin && activeTab === 'tester' && (
         <div className="access-inspector-card">
           <div className="inspector-section-header">
             <h3>Test Role Access & Guard Behavior</h3>
@@ -561,100 +470,8 @@ export const SettingsPage = () => {
         </div>
       )}
 
-      {/* 4. TAB 2: Action Guard Simulator */}
-      {activeTab === 'simulator' && (
-        <div className="access-inspector-card">
-          <div className="inspector-section-header">
-            <h3>Interactive Action Guard Simulator</h3>
-            <p>
-              Simulating actions under active role: <b>{ROLE_LABELS[selectedRole]} ({selectedRole})</b>. Notice how the frontend prevents unauthorized clicks while authorized actions proceed.
-            </p>
-          </div>
-
-          <div className="simulator-actions-grid">
-            {SAMPLE_ACTIONS.map((item) => {
-              const IconComp = item.icon;
-              const allowed = can(selectedRole, item.resource, item.action);
-
-              return (
-                <div key={item.id} className="simulator-action-btn-card">
-                  <div className="action-card-top">
-                    <div className="action-card-info">
-                      <h4>{item.title}</h4>
-                      <p>{item.desc}</p>
-                    </div>
-                    {allowed ? (
-                      <Unlock size={18} color="#16a34a" />
-                    ) : (
-                      <Lock size={18} color="#dc2626" />
-                    )}
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
-                    <span className="action-badge-pill">
-                      {item.resource}.{item.action}
-                    </span>
-                    <button
-                      className={`action-trigger-btn ${allowed ? 'allowed' : 'blocked'}`}
-                      onClick={() => handleSimulateAction(item)}
-                      title={allowed ? 'Execute authorized action' : 'Blocked by client-side guard'}
-                    >
-                      <IconComp size={14} />
-                      <span>{allowed ? 'Execute Action' : 'Access Denied'}</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Simulation Audit Log */}
-          {simulationLogs.length > 0 && (
-            <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <h4 style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-maroon-900)', margin: '0 0 6px 0' }}>
-                Simulation Execution History
-              </h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {simulationLogs.map((log) => (
-                  <div
-                    key={log.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      padding: '10px 14px',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                      background: log.status === 'ALLOWED' ? '#f0fdf4' : '#fef2f2',
-                      border: `1px solid ${log.status === 'ALLOWED' ? '#bbf7d0' : '#fecaca'}`,
-                    }}
-                  >
-                    <span style={{ fontWeight: 700, color: '#64748b' }}>[{log.time}]</span>
-                    <span
-                      style={{
-                        fontWeight: 800,
-                        padding: '2px 6px',
-                        borderRadius: '4px',
-                        background: log.status === 'ALLOWED' ? '#dcfce7' : '#fee2e2',
-                        color: log.status === 'ALLOWED' ? '#166534' : '#991b1b',
-                      }}
-                    >
-                      {log.status}
-                    </span>
-                    <span style={{ fontWeight: 700 }}>{log.title}</span>
-                    <span style={{ color: 'var(--color-text-secondary)', marginLeft: 'auto' }}>
-                      {log.msg}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 5. TAB 3: Complete System Matrix */}
-      {activeTab === 'matrix' && (
+      {/* 4. TAB (Admin): Complete System Matrix */}
+      {isPrivilegedAdmin && activeTab === 'matrix' && (
         <div className="access-inspector-card">
           <div className="inspector-section-header">
             <h3>Canonical Role Permission Matrix</h3>
@@ -762,8 +579,8 @@ export const SettingsPage = () => {
         </div>
       )}
 
-      {/* 5. TAB 4: Cloud & Service Integrations (Cloudflare R2 & Brevo) */}
-      {activeTab === 'integrations' && (
+      {/* 5. TAB (Admin): Cloud & Service Integrations */}
+      {isPrivilegedAdmin && activeTab === 'integrations' && (
         <div className="integrations-dashboard-grid" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Top Summary Banner */}
           <div className="inspector-section-header" style={{ background: '#ffffff', padding: '24px', borderRadius: '16px', border: '1px solid #ebd9c8' }}>
@@ -970,43 +787,6 @@ export const SettingsPage = () => {
                     {integrations?.resend?.apiKeyMasked || 'Not Set'}
                   </span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #f3f4f6', paddingBottom: '8px' }}>
-                  <span style={{ color: '#6b7280' }}>Emails Dispatched:</span>
-                  <span style={{ fontWeight: 600, color: '#111827' }}>{integrations?.resend?.totalEmailsSent ?? 0}</span>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowResendModal(true)}
-                  className="action-pill-btn"
-                  style={{
-                    flex: 1,
-                    background: '#5a0c1e',
-                    color: '#ffffff',
-                    padding: '8px 14px',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <span>{integrations?.resend?.isConfigured ? 'Update Resend Settings' : 'Configure Resend'}</span>
-                </button>
-                {integrations?.resend?.isConfigured && (
-                  <button
-                    type="button"
-                    onClick={handleDisconnectResend}
-                    disabled={disconnectingResend}
-                    className="action-pill-btn"
-                    style={{
-                      background: '#fef2f2',
-                      color: '#b91c1c',
-                      border: '1px solid #fecaca',
-                      padding: '8px 14px',
-                    }}
-                  >
-                    <span>{disconnectingResend ? 'Disconnecting...' : 'Disconnect'}</span>
-                  </button>
-                )}
               </div>
 
               {/* Live Test Form */}
@@ -1142,7 +922,7 @@ export const SettingsPage = () => {
               </div>
 
               <p style={{ margin: 0, fontSize: '12px', color: '#166534', fontStyle: 'italic' }}>
-                ✨ Everything is humming along nicely! No manual .env editing is required. You can test dispatch or update configurations anytime directly from the cards above!
+                ✨ Everything is humming along nicely! Both integrations are active via server environment variables. You can test dispatch or connectivity anytime directly from the cards above.
               </p>
             </div>
           ) : (
@@ -1180,103 +960,6 @@ STORAGE_SIGNING_SECRET=aeterna-vault-storage-signing-secret-key-2026`}
             </div>
           )}
         </div>
-      )}
-
-      {/* Resend Configuration Modal */}
-      {showResendModal && (
-        <Modal
-          isOpen={showResendModal}
-          onClose={() => setShowResendModal(false)}
-          title="Configure Resend Email Service"
-          subtitle="Connect your Resend API Key and verified domain sender email for 2FA OTPs and password resets."
-        >
-          <form onSubmit={handleConnectResend} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: '#374151' }}>
-                Resend API Key (re_...) <span style={{ color: '#ef4444' }}>*</span>
-              </label>
-              <input
-                type="password"
-                value={resendForm.apiKey}
-                onChange={(e) => setResendForm({ ...resendForm, apiKey: e.target.value })}
-                placeholder="re_123456789_abcdef..."
-                required
-                style={{
-                  padding: '8px 12px',
-                  fontSize: '13px',
-                  borderRadius: '8px',
-                  border: '1px solid #d1d5db',
-                  fontFamily: 'monospace',
-                  outline: 'none',
-                }}
-              />
-              <span style={{ fontSize: '11px', color: '#6b7280' }}>
-                Find or create this in your Resend Dashboard &rarr; API Keys.
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: '#374151' }}>
-                Sender Email Address <span style={{ color: '#ef4444' }}>*</span>
-              </label>
-              <input
-                type="email"
-                value={resendForm.senderEmail}
-                onChange={(e) => setResendForm({ ...resendForm, senderEmail: e.target.value })}
-                placeholder="noreply@mydomain.com"
-                required
-                style={{
-                  padding: '8px 12px',
-                  fontSize: '13px',
-                  borderRadius: '8px',
-                  border: '1px solid #d1d5db',
-                  outline: 'none',
-                }}
-              />
-              <span style={{ fontSize: '11px', color: '#6b7280' }}>
-                Must be an address on your verified domain in Resend.
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: '#374151' }}>
-                Sender Display Name
-              </label>
-              <input
-                type="text"
-                value={resendForm.displayName}
-                onChange={(e) => setResendForm({ ...resendForm, displayName: e.target.value })}
-                placeholder="e.g. Aeterna Education Consultancy"
-                style={{
-                  padding: '8px 12px',
-                  fontSize: '13px',
-                  borderRadius: '8px',
-                  border: '1px solid #d1d5db',
-                  outline: 'none',
-                }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
-              <button
-                type="button"
-                onClick={() => setShowResendModal(false)}
-                className="action-pill-btn"
-                style={{ background: '#f3f4f6', color: '#374151' }}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={connectingResend}
-                className="action-pill-btn"
-                style={{ background: '#5a0c1e', color: '#ffffff', minWidth: '150px', justifyContent: 'center' }}
-              >
-                {connectingResend ? 'Connecting...' : 'Save Resend Settings'}
-              </button>
-            </div>
-          </form>
-        </Modal>
       )}
     </div>
   );

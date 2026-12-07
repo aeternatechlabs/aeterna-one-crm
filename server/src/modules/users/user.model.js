@@ -101,6 +101,40 @@ const userSchema = new mongoose.Schema(
       type: Date,
       select: false,
     },
+    avatarUpdatedAt: {
+      type: Date,
+      default: null,
+    },
+    preferences: {
+      defaultLandingPage: {
+        type: String,
+        enum: ['dashboard', 'leads', 'pipeline', 'tasks', 'students'],
+        default: 'dashboard',
+      },
+      leadsDefaultView: {
+        type: String,
+        enum: ['table', 'cards'],
+        default: 'table',
+      },
+      defaultPageSize: {
+        type: Number,
+        enum: [10, 20, 50, 100],
+        default: 20,
+      },
+      tableDensity: {
+        type: String,
+        enum: ['comfortable', 'compact'],
+        default: 'comfortable',
+      },
+      notifications: {
+        leads: { type: Boolean, default: true },
+        followUps: { type: Boolean, default: true },
+        tasks: { type: Boolean, default: true },
+        staffUpdates: { type: Boolean, default: true },
+        announcements: { type: Boolean, default: true },
+        emailAlerts: { type: Boolean, default: false },
+      },
+    },
   },
   {
     timestamps: true,

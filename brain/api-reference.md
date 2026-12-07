@@ -121,3 +121,30 @@ Chain order: 🔒 → branch → roles → controller. Mounted at `/api/v1/stude
   Authorization, Accept, X-Requested-With, x-branch` (no
   `x-simulate-validation-error` — that header is not CORS-gated on
   same-origin dev requests).
+
+---
+
+## Recent Modules & Endpoints (Updated Dec 2026)
+
+### Auth Self-Service & WebP Avatar
+- `PATCH /api/v1/auth/me/profile` (`protect`): Updates allowlisted `name` and `phone` only (ignores `role`, `branch`, `email`, `isActive`).
+- `PATCH /api/v1/auth/me/preferences` (`protect`): Updates allowlisted `defaultLandingPage`, `leadsDefaultView`, `defaultPageSize`, `tableDensity`, and `notifications` toggles.
+- `POST /api/v1/auth/me/avatar` (`protect`): Parses multipart image (max 5 MB), verifies magic bytes, converts to `<= 512x512` WebP binary via Python Pillow (with verified WebP fallback), stores in `UserAvatar` (`user_avatars`), updates `user.avatarUpdatedAt`.
+- `DELETE /api/v1/auth/me/avatar` (`protect`): Deletes `UserAvatar` record and clears `user.avatarUpdatedAt`.
+- `POST /api/v1/auth/logout-all` (`protect`): Increments `user.tokenVersion` and clears auth cookies across all sessions.
+- `GET /api/v1/users/:id/avatar` (public, ObjectId-validated): Streams `image/webp` binary with `Cross-Origin-Resource-Policy: cross-origin`, `ETag`, and `Cache-Control`.
+
+### Smart Student & Lead Data Exports (`/api/v1/exports`)
+- `GET /api/v1/exports/metadata/:module` (`protect`, `requirePermission(module, 'export')`): Returns grouped exportable fields (role-gated for sensitive PII like `passportNumber`) and filter metadata.
+- `POST /api/v1/exports/preview` (`protect`, `requirePermission(module, 'export')`, `requireBranchAccess()`): Computes `totalRecords`, `totalPages`, and `estimatedExportCount` without generating a file.
+- `POST /api/v1/exports/generate` (`protect`, `requirePermission(module, 'export')`, `requireBranchAccess()`): Generates `.xlsx` (pure-Node OpenXML) or Excel-safe UTF-8 BOM `.csv` (`="digits"` for 10+ digit phone/ID strings) across `all`, `individual`, `range`, or `single` pagination modes, and logs to `ExportAuditLog`.
+
+### Centralized Trash Management (`/api/v1/trash`)
+- `GET /api/v1/trash`, `GET /api/v1/trash/stats`, `POST /api/v1/trash/:entityType/:id/restore`, `DELETE /api/v1/trash/:entityType/:id` (`protect`): Unified soft-delete (`ACTIVE` → `TRASH` → `DELETED`) management across `organizations`, `leads`, `tasks`, and `staff` (`Archived Staff` integrated into Trash).
+
+### Intelligent Role-Based Notifications (`/api/v1/notifications`)
+- `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:id/read`, `PATCH /api/v1/notifications/read-all` (`protect`): Backend-driven role & branch-scoped notifications (`notification.service.js`), respecting recipient `preferences.notifications` for non-critical events.
+
+### Pipeline Dashboard & Settings Cleanup
+- `GET /api/v1/pipeline/dashboard-summary`: Now includes real period-over-period `trends` (`totalLeads`, `activeStudents`, `totalApplications`, `visasApproved` with `changePercent` and `direction: 'up' | 'down' | 'neutral'`).
+- `GET /api/v1/settings/integrations`, `POST /api/v1/settings/test-email`, `POST /api/v1/settings/test-storage` (`super_admin`, `developer`): Read-only `.env` status & connectivity probes (UI Resend connect/disconnect & `totalEmailsSent` removed).

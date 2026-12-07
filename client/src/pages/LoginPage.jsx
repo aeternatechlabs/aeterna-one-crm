@@ -6,6 +6,7 @@ import {
   BarChart3, GitFork,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getLandingPathForUser } from '../config/constants';
 import { useAnimatedCaret } from '../hooks/useAnimatedCaret';
 import { DEMO_CREDENTIALS } from '../config/constants';
 import { ForgotPasswordModal } from '../components/auth/ForgotPasswordModal';
@@ -58,7 +59,7 @@ export const LoginPage = () => {
 
   React.useEffect(() => {
     if (isAuthenticated) {
-      navigate(user?.role === 'developer' ? '/developer' : '/dashboard', { replace: true });
+      navigate(getLandingPathForUser(user), { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
 
@@ -73,9 +74,9 @@ export const LoginPage = () => {
     try {
       const loggedInUser = await login({ email, password });
       const targetPath =
-        loggedInUser?.role === 'developer' && redirectPath === '/dashboard'
-          ? '/developer'
-          : redirectPath;
+        redirectPath !== '/dashboard'
+          ? redirectPath
+          : getLandingPathForUser(loggedInUser);
       navigate(targetPath, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Authentication failed. Please verify your staff credentials.');
@@ -92,9 +93,9 @@ export const LoginPage = () => {
     try {
       const loggedInUser = await login({ email: demo.email, password: demo.password });
       const targetPath =
-        loggedInUser?.role === 'developer' && redirectPath === '/dashboard'
-          ? '/developer'
-          : redirectPath;
+        redirectPath !== '/dashboard'
+          ? redirectPath
+          : getLandingPathForUser(loggedInUser);
       navigate(targetPath, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Authentication failed. Please verify your credentials.');

@@ -17,8 +17,9 @@ import {
 } from 'lucide-react';
 import { useDebounce } from 'devil-frontend';
 import { useAuth } from '../../context/AuthContext';
+import { getUserAvatarUrl } from '../../utils/avatarUrl';
 import { useBranch } from '../../context/BranchContext';
-import { BRANCH_LABELS, BRANCHES } from '../../config/constants';
+import { BRANCH_LABELS, BRANCHES, NAV_ITEMS } from '../../config/constants';
 import { useAnimatedCaret } from '../../hooks/useAnimatedCaret';
 import { pipelineService } from '../../services/pipeline.service';
 import { useNotifications, useNotificationMutations } from '../../hooks/useNotificationQueries';
@@ -33,14 +34,17 @@ export const Header = ({ onToggleSidebar, isSidebarOpen = false }) => {
 
   // Notifications State & Popover
   const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const [notifLimit, setNotifLimit] = useState(10);
   const notifMenuRef = useRef(null);
 
-  // TanStack Query Cached Notifications & Mutations (Rule 12)
+  // TanStack Query Cached Notifications & Mutations (Rule 12 — fetch on login & panel open, no polling)
   const {
     notifications,
     unreadCount,
+    pagination: notifPagination,
+    isFetching: isFetchingNotifs,
     refetch: refetchNotifications,
-  } = useNotifications({ limit: 10 });
+  } = useNotifications({ limit: notifLimit });
   const { markAsRead, markAllAsRead } = useNotificationMutations();
 
   // Branch Selector Dropdown State
@@ -65,6 +69,12 @@ export const Header = ({ onToggleSidebar, isSidebarOpen = false }) => {
   });
 
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'S';
+  const avatarUrl = getUserAvatarUrl(user?._id, user?.avatarUpdatedAt);
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
+
+  useEffect(() => {
+    setAvatarLoadError(false);
+  }, [avatarUrl]);
   const activeBranchDisplay = BRANCH_LABELS[selectedBranch] || BRANCH_LABELS[user?.branch] || 'Bengaluru';
 
   // Debounced Search Callback via devil-frontend useDebounce (300ms)
@@ -117,7 +127,10 @@ export const Header = ({ onToggleSidebar, isSidebarOpen = false }) => {
     }
     setShowNotifMenu(false);
     if (notif.actionLink) {
-      navigate(notif.actionLink);
+      const matchedNav = NAV_ITEMS.find((item) => notif.actionLink.startsWith(item.path));
+      if (!matchedNav || !matchedNav.roles || matchedNav.roles.includes(user?.role)) {
+        navigate(notif.actionLink);
+      }
     }
   };
 
@@ -510,7 +523,13 @@ export const Header = ({ onToggleSidebar, isSidebarOpen = false }) => {
           <button
             type="button"
             className="header-bell-btn"
-            onClick={() => setShowNotifMenu((prev) => !prev)}
+            onClick={() => {
+              const nextOpen = !showNotifMenu;
+              setShowNotifMenu(nextOpen);
+              if (nextOpen) {
+                refetchNotifications();
+              }
+            }}
             aria-label={`Notifications (${unreadCount} unread)`}
             title="Notifications"
           >
@@ -595,7 +614,18 @@ export const Header = ({ onToggleSidebar, isSidebarOpen = false }) => {
 
               {/* Notification Items */}
               <div style={{ maxHeight: '320px', overflowY: 'auto' }}>
-                {notifications.length === 0 ? (
+                {isFetchingNotifs && notifications.length === 0 ? (
+                  <div
+                    style={{
+                      padding: '24px 16px',
+                      textAlign: 'center',
+                      color: 'var(--color-text-secondary)',
+                      fontSize: '12px',
+                    }}
+                  >
+                    Loading notifications...
+                  </div>
+                ) : notifications.length === 0 ? (
                   <div
                     style={{
                       padding: '24px 16px',
@@ -638,9 +668,27 @@ export const Header = ({ onToggleSidebar, isSidebarOpen = false }) => {
                             fontWeight: n.isRead ? 600 : 700,
                             fontSize: '12px',
                             color: 'var(--color-text-primary)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
                           }}
                         >
                           {n.title}
+                          {n.priority && n.priority !== 'normal' && (
+                            <span
+                              style={{
+                                fontSize: '9px',
+                                fontWeight: 700,
+                                textTransform: 'uppercase',
+                                padding: '1px 5px',
+                                borderRadius: '4px',
+                                background: n.priority === 'critical' ? '#fee2e2' : '#fef3c7',
+                                color: n.priority === 'critical' ? '#991b1b' : '#92400e',
+                              }}
+                            >
+                              {n.priority}
+                            </span>
+                          )}
                         </span>
                         {!n.isRead && (
                           <span
@@ -675,6 +723,24 @@ export const Header = ({ onToggleSidebar, isSidebarOpen = false }) => {
                     </div>
                   ))
                 )}
+                {notifPagination?.hasMore && (
+                  <div style={{ padding: '8px 14px', textAlign: 'center', borderTop: '1px solid var(--color-border-subtle)' }}>
+                    <button
+                      type="button"
+                      onClick={() => setNotifLimit((l) => l + 10)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        color: 'var(--color-maroon-850)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Load older notifications
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -688,8 +754,18 @@ export const Header = ({ onToggleSidebar, isSidebarOpen = false }) => {
             onClick={() => setShowUserMenu((prev) => !prev)}
             aria-label={`User menu for ${user?.name || 'Staff'}`}
             title={`${user?.name || 'User'} (${user?.role || 'Staff'}) — Click for options`}
+            style={{ overflow: 'hidden', padding: 0 }}
           >
-            {userInitial}
+            {avatarUrl && !avatarLoadError ? (
+              <img
+                src={avatarUrl}
+                alt={user?.name || 'User avatar'}
+                onError={() => setAvatarLoadError(true)}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              />
+            ) : (
+              userInitial
+            )}
           </button>
 
           {showUserMenu && (
@@ -732,6 +808,18 @@ export const Header = ({ onToggleSidebar, isSidebarOpen = false }) => {
                   </div>
                 </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUserMenu(false);
+                  navigate('/settings');
+                }}
+                className="dropdown-item"
+              >
+                <User size={13} strokeWidth={2} />
+                <span>My Settings</span>
+              </button>
 
               <button
                 type="button"

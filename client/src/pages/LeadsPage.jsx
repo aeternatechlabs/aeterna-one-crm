@@ -24,6 +24,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
+  Download,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -31,8 +32,10 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { ROLES, BRANCHES, BRANCH_LABELS } from '../config/constants';
 import { useLeads, useLeadMutations } from '../hooks/useLeadQueries';
 import { useUserSelectOptions } from '../hooks/useUserSelectOptions';
+import { useInstitutionSelectOptions } from '../hooks/useInstitutionSelectOptions';
 import { Modal } from '../components/common/Modal';
 import { Select } from '../components/common/Select';
+import { SmartExportModal } from '../components/exports/SmartExportModal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import '../styles/leads.css';
@@ -50,6 +53,7 @@ const DEFAULT_LEAD_FORM = {
   follow_up_date: '',
   follow_up_time: '11:00',
   assigned_to: '',
+  institution_id: '',
 };
 
 const LEAD_STATUSES = [
@@ -96,20 +100,25 @@ export const LeadsPage = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [branchFilter, setBranchFilter] = useState('all');
+  const [institutionFilter, setInstitutionFilter] = useState('all');
   const [followUpQuickFilter, setFollowUpQuickFilter] = useState('all'); // 'all' | 'today' | 'overdue' | 'new'
   const [page, setPage] = useState(1);
-  const [viewMode, setViewMode] = useState('table'); // 'table' | 'cards'
+  const [viewMode, setViewMode] = useState(
+    () => user?.preferences?.leadsDefaultView || 'table'
+  ); // 'table' | 'cards'
+  const preferredLimit = user?.preferences?.defaultPageSize || 20;
 
   // Memoized query filter
   const filters = useMemo(() => {
-    const f = { page, limit: 20 };
+    const f = { page, limit: preferredLimit };
     if (debouncedSearch.trim()) f.search = debouncedSearch.trim();
     if (statusFilter !== 'all') f.status = statusFilter;
     if (priorityFilter !== 'all') f.priority = priorityFilter;
     if (branchFilter !== 'all') f.branch = branchFilter;
+    if (institutionFilter !== 'all') f.institution_id = institutionFilter;
     if (followUpQuickFilter !== 'all') f.follow_up_view = followUpQuickFilter;
     return f;
-  }, [page, debouncedSearch, statusFilter, priorityFilter, branchFilter, followUpQuickFilter]);
+  }, [page, preferredLimit, debouncedSearch, statusFilter, priorityFilter, branchFilter, institutionFilter, followUpQuickFilter]);
 
   const { leads, pagination, stats, isLoading: loading, refetch: fetchLeads } = useLeads(filters);
   const {
@@ -125,6 +134,7 @@ export const LeadsPage = () => {
 
   // Modal States
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
   const [editingLead, setEditingLead] = useState(null);
   const [form, setForm] = useState(DEFAULT_LEAD_FORM);
 
@@ -140,6 +150,17 @@ export const LeadsPage = () => {
     branch: user?.role === ROLES.SUPER_ADMIN ? 'all' : user?.branch,
     enabled: canAssignLead && showCreateModal,
   });
+
+  const {
+    options: orgSelectOptions,
+    hasMore: hasMoreOrgs,
+    isLoadingMore: isLoadingMoreOrgs,
+    onLoadMore: loadMoreOrgs,
+    isLoading: isLoadingOrgs,
+    errorMessage: orgErrorMessage,
+    search: orgSearch,
+    setSearch: setOrgSearch,
+  } = useInstitutionSelectOptions({ enabled: true });
 
   // Status Change Modal
   const [statusModalLead, setStatusModalLead] = useState(null);
@@ -157,7 +178,7 @@ export const LeadsPage = () => {
   // Reset page when filters change
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, statusFilter, priorityFilter, branchFilter, followUpQuickFilter]);
+  }, [debouncedSearch, statusFilter, priorityFilter, branchFilter, institutionFilter, followUpQuickFilter]);
 
   const handleOpenCreate = () => {
     setEditingLead(null);
@@ -183,6 +204,7 @@ export const LeadsPage = () => {
       follow_up_date: lead.follow_up_date ? new Date(lead.follow_up_date).toISOString().split('T')[0] : '',
       follow_up_time: lead.follow_up_time || '11:00',
       assigned_to: lead.assigned_to?._id || lead.assigned_to || '',
+      institution_id: lead.institution_id?._id || lead.institution_id || '',
     });
     setShowCreateModal(true);
   };
@@ -193,6 +215,7 @@ export const LeadsPage = () => {
       const payload = {
         ...form,
         assigned_to: form.assigned_to || null,
+        institution_id: form.institution_id || null,
       };
       if (editingLead) {
         const res = await updateLead({ id: editingLead._id, data: payload });
@@ -310,6 +333,18 @@ export const LeadsPage = () => {
             <span>Refresh</span>
           </button>
 
+          {canAssignLead && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setShowExportModal(true)}
+              title="Export Leads"
+            >
+              <Download size={14} />
+              <span>Export</span>
+            </button>
+          )}
+
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -416,6 +451,30 @@ export const LeadsPage = () => {
               <option value="medium">Medium Priority</option>
               <option value="low">Low Priority</option>
             </select>
+
+            {/* Primary Organization Searchable Infinite-Scroll Filter */}
+            <div className="min-w-[210px]">
+              <Select
+                name="institution_filter"
+                variant="compact"
+                value={institutionFilter}
+                onChange={(e) => setInstitutionFilter(e.target.value)}
+                options={[
+                  { value: 'all', label: 'All Organizations' },
+                  ...orgSelectOptions,
+                ]}
+                searchable
+                searchValue={orgSearch}
+                onSearchChange={setOrgSearch}
+                searchPlaceholder="Search organization..."
+                hasMore={hasMoreOrgs}
+                isLoadingMore={isLoadingMoreOrgs}
+                onLoadMore={loadMoreOrgs}
+                isLoading={isLoadingOrgs}
+                errorMessage={orgErrorMessage}
+                placeholder="All Organizations"
+              />
+            </div>
           </div>
         </div>
 
@@ -916,6 +975,31 @@ export const LeadsPage = () => {
             </div>
           </div>
 
+          <div className="form-field-group">
+            <label className="form-field-label">
+              <span>Primary Organization (Optional)</span>
+            </label>
+            <Select
+              name="institution_id"
+              value={form.institution_id}
+              onChange={(e) => setForm({ ...form, institution_id: e.target.value })}
+              options={[
+                { value: '', label: 'None (No Organization)' },
+                ...orgSelectOptions,
+              ]}
+              searchable
+              searchValue={orgSearch}
+              onSearchChange={setOrgSearch}
+              searchPlaceholder="Search institute, college, coaching..."
+              hasMore={hasMoreOrgs}
+              isLoadingMore={isLoadingMoreOrgs}
+              onLoadMore={loadMoreOrgs}
+              isLoading={isLoadingOrgs}
+              errorMessage={orgErrorMessage}
+              placeholder="Select primary organization..."
+            />
+          </div>
+
           {canAssignLead && (
             <div className="form-field-group">
               <label className="form-field-label">
@@ -1060,6 +1144,12 @@ export const LeadsPage = () => {
         danger={true}
         onConfirm={handleConfirmDelete}
         onClose={() => setDeleteTarget(null)}
+      />
+
+      <SmartExportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        module="leads"
       />
     </div>
   );

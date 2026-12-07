@@ -3,9 +3,10 @@ const PipelineStudent = require('../pipeline/pipeline.model');
 const User = require('../users/user.model');
 const Task = require('../tasks/task.model');
 const { Institution } = require('../institutions/institution.model');
+const { recordTrashAudit } = require('../trash/trashAuditLog.model');
 const { convertLeadToStudent } = require('../students/studentConversion.service');
-const { createIdempotentNotification } = require('../notifications/notification.service');
-const { NOTIFICATION_TYPES } = require('../notifications/notification.model');
+const { createIdempotentNotification, dispatchRoleNotification } = require('../notifications/notification.service');
+const { NOTIFICATION_TYPES, NOTIFICATION_PRIORITIES } = require('../notifications/notification.model');
 const { asyncHandler, ApiError, ApiResponse } = require('../../utils/devilWrapper');
 const { ROLES, BRANCHES, PIPELINE_STAGES, TASK_TYPES, TASK_PRIORITIES, TASK_STATUSES } = require('../../config/constants');
 
@@ -28,6 +29,31 @@ const normalizePhone = (phone) => {
 };
 
 /**
+ * Validate and resolve an optional primary Organization reference
+ */
+async function resolveAuthorizedOrganization(institutionId, user) {
+  if (!institutionId) {
+    return { institution_id: null, institution_name: '' };
+  }
+  const inst = await Institution.findById(institutionId).select('_id name branch deletionStage');
+  if (!inst || inst.deletionStage !== 'ACTIVE') {
+    throw new ApiError(400, 'Selected organization does not exist or is currently in Trash.');
+  }
+  if (
+    user &&
+    user.role !== ROLES.SUPER_ADMIN &&
+    user.role !== ROLES.DEVELOPER &&
+    user.branch &&
+    user.branch !== BRANCHES.ALL &&
+    inst.branch !== user.branch &&
+    inst.branch !== BRANCHES.ALL
+  ) {
+    throw new ApiError(403, `Branch access denied: Organization "${inst.name}" is not shared with '${user.branch}' branch.`);
+  }
+  return { institution_id: inst._id, institution_name: inst.name };
+}
+
+/**
  * List Leads with Filtering, Search & Scoping
  * GET /api/v1/leads
  */
@@ -41,6 +67,7 @@ const getLeads = asyncHandler(async (req, res) => {
     branch,
     department,
     assigned_to,
+    institution_id,
     follow_up_view = 'all',
     sortBy = 'createdAt',
     sortOrder = 'desc',
@@ -77,6 +104,11 @@ const getLeads = asyncHandler(async (req, res) => {
   // Department Filter
   if (department && department !== 'all') {
     query.department = department;
+  }
+
+  // Primary Organization Filter
+  if (institution_id && institution_id !== 'all') {
+    query.institution_id = institution_id;
   }
 
   // Follow-up quick filters (today, overdue, upcoming)
@@ -282,11 +314,10 @@ const createLead = asyncHandler(async (req, res) => {
     ? req.user.branch
     : branch || BRANCHES.BENGALURU;
 
-  // Resolve institution name if institution_id is provided
-  let instName = institution_name ? institution_name.trim() : '';
-  if (institution_id && !instName) {
-    const inst = await Institution.findById(institution_id).select('name');
-    if (inst) instName = inst.name;
+  // Validate & resolve optional primary organization
+  let resolvedOrg = { institution_id: null, institution_name: '' };
+  if (institution_id) {
+    resolvedOrg = await resolveAuthorizedOrganization(institution_id, req.user);
   }
 
   const lead = await Lead.create({
@@ -298,8 +329,8 @@ const createLead = asyncHandler(async (req, res) => {
     destination_country: destination_country.trim(),
     study_level,
     intake_target: intake_target.trim(),
-    institution_id: institution_id || null,
-    institution_name: instName,
+    institution_id: resolvedOrg.institution_id,
+    institution_name: resolvedOrg.institution_name,
     notes: notes.trim(),
     priority,
     current_status: assigned_to ? 'Assigned' : 'New',
@@ -311,6 +342,31 @@ const createLead = asyncHandler(async (req, res) => {
     follow_up_time,
     created_by: req.user?._id || null,
   });
+
+  await dispatchRoleNotification({
+    ...(assigned_to
+      ? {
+          userIds: [assigned_to],
+          type: NOTIFICATION_TYPES.LEAD_ASSIGNED,
+          priority: NOTIFICATION_PRIORITIES.IMPORTANT,
+          title: `New Lead Assigned: ${lead.name}`,
+          message: `You have been assigned lead ${lead.name} (${lead.destination_country}).`,
+          eventKey: `lead-assign-${lead._id}-${assigned_to}`,
+        }
+      : {
+          roles: [ROLES.BRANCH_MANAGER, ROLES.SUPER_ADMIN],
+          type: NOTIFICATION_TYPES.LEAD_CREATED,
+          priority: NOTIFICATION_PRIORITIES.NORMAL,
+          title: `New Lead Inquiry: ${lead.name}`,
+          message: `New inquiry from ${lead.name} (${lead.destination_country}) in ${allocatedBranch} branch.`,
+          eventKey: `lead-create-${lead._id}`,
+        }),
+    branch: allocatedBranch,
+    entityType: 'lead',
+    entityId: lead._id,
+    actionLink: '/leads',
+    excludeUserId: req.user?._id,
+  }).catch(() => null);
 
   res.status(201).json(
     new ApiResponse(201, {
@@ -365,10 +421,11 @@ const updateLead = asyncHandler(async (req, res) => {
     }
   }
 
-  // If institution_id updated without name, look up name
-  if (updates.institution_id && !updates.institution_name) {
-    const inst = await Institution.findById(updates.institution_id).select('name');
-    if (inst) updates.institution_name = inst.name;
+  // Validate & resolve primary organization update (supports changing or clearing)
+  if (updates.institution_id !== undefined) {
+    const resolvedOrg = await resolveAuthorizedOrganization(updates.institution_id || null, req.user);
+    updates.institution_id = resolvedOrg.institution_id;
+    updates.institution_name = resolvedOrg.institution_name;
   }
 
   // If assigned_to changed, record assign metadata
@@ -382,6 +439,22 @@ const updateLead = asyncHandler(async (req, res) => {
 
   Object.assign(lead, updates);
   await lead.save();
+
+  if (updates.assigned_to) {
+    await dispatchRoleNotification({
+      userIds: [updates.assigned_to],
+      branch: lead.branch,
+      type: NOTIFICATION_TYPES.LEAD_ASSIGNED,
+      priority: NOTIFICATION_PRIORITIES.IMPORTANT,
+      title: `Lead Assigned: ${lead.name}`,
+      message: `Lead ${lead.name} has been assigned to you.`,
+      entityType: 'lead',
+      entityId: lead._id,
+      actionLink: '/leads',
+      eventKey: `lead-assign-${lead._id}-${updates.assigned_to}`,
+      excludeUserId: req.user?._id,
+    }).catch(() => null);
+  }
 
   res.status(200).json(
     new ApiResponse(200, {
@@ -426,6 +499,23 @@ const updateLeadStatus = asyncHandler(async (req, res) => {
   }
 
   await lead.save();
+
+  if (['Interested', 'Deal Closed', 'Confirm Visitor'].includes(status)) {
+    await dispatchRoleNotification({
+      ...(lead.assigned_to ? { userIds: [lead.assigned_to] } : {}),
+      roles: [ROLES.BRANCH_MANAGER],
+      branch: lead.branch,
+      type: NOTIFICATION_TYPES.LEAD_STATUS_CHANGED,
+      priority: status === 'Deal Closed' ? NOTIFICATION_PRIORITIES.IMPORTANT : NOTIFICATION_PRIORITIES.NORMAL,
+      title: `Lead ${status}: ${lead.name}`,
+      message: `Lead ${lead.name} status updated to "${status}".`,
+      entityType: 'lead',
+      entityId: lead._id,
+      actionLink: '/leads',
+      eventKey: `lead-status-${lead._id}-${status}-${Date.now()}`,
+      excludeUserId: req.user?._id,
+    }).catch(() => null);
+  }
 
   res.status(200).json(
     new ApiResponse(200, {
@@ -564,7 +654,18 @@ const deleteLead = asyncHandler(async (req, res) => {
   checkLeadBranchAccess(req.user, lead);
 
   lead.deletionStage = 'TRASH';
+  lead.deletedAt = new Date();
+  lead.deletedBy = req.user?._id || null;
   await lead.save();
+
+  await recordTrashAudit({
+    req,
+    action: 'TRASH_MOVE',
+    entityType: 'leads',
+    entityId: lead._id,
+    branch: lead.branch,
+    details: { name: lead.name, phone_number: lead.phone_number },
+  });
 
   res.status(200).json(
     new ApiResponse(200, {

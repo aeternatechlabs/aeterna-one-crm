@@ -99,4 +99,38 @@ export const authService = {
     const response = await api.post('/auth/reset-password', payload);
     return response.data;
   },
+
+  async changePassword(payload) {
+    const response = await api.post('/auth/change-password', payload);
+    return response.data;
+  },
+
+  async updateMyProfile(payload) {
+    const response = await api.patch('/auth/me/profile', payload);
+    return response.data;
+  },
+
+  async updateMyPreferences(payload) {
+    const response = await api.patch('/auth/me/preferences', payload);
+    return response.data;
+  },
+
+  async uploadMyAvatar(file) {
+    const formData = new FormData();
+    formData.append('avatar', file);
+    const response = await api.post('/auth/me/avatar', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
+
+  async deleteMyAvatar() {
+    const response = await api.delete('/auth/me/avatar');
+    return response.data;
+  },
+
+  async logoutAllDevices() {
+    const response = await api.post('/auth/logout-all', {});
+    return response.data;
+  },
 };

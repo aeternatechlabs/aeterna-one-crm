@@ -7,7 +7,7 @@ import * as AuthContext from '../../../context/AuthContext';
 import { ROLES } from '../../../config/constants';
 
 describe('Sidebar Component Navigation Suite', () => {
-  it('renders "Archived Staff Vault" for Super Admin user', () => {
+  it('renders "Trash Management" for Super Admin user', () => {
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       user: { role: ROLES.SUPER_ADMIN, name: 'Admin User' },
     });
@@ -18,12 +18,13 @@ describe('Sidebar Component Navigation Suite', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Archived Staff Vault')).toBeInTheDocument();
+    expect(screen.getByText('Trash Management')).toBeInTheDocument();
+    expect(screen.queryByText('Archived Staff Vault')).not.toBeInTheDocument();
     expect(screen.getByText('Employee Management')).toBeInTheDocument();
     expect(screen.getByText('Lead Management')).toBeInTheDocument();
   });
 
-  it('strictly conceals "Archived Staff Vault" and "Employee Management" from Counsellor role', () => {
+  it('strictly conceals "Employee Management" from Counsellor role while showing "Trash Management"', () => {
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       user: { role: ROLES.COUNSELLOR, name: 'Counsellor User' },
     });
@@ -34,30 +35,30 @@ describe('Sidebar Component Navigation Suite', () => {
       </MemoryRouter>
     );
 
-    expect(screen.queryByText('Archived Staff Vault')).not.toBeInTheDocument();
+    expect(screen.getByText('Trash Management')).toBeInTheDocument();
     expect(screen.queryByText('Employee Management')).not.toBeInTheDocument();
     expect(screen.getByText('Lead Management')).toBeInTheDocument();
   });
 
-  it('only highlights "Archived Staff Vault" when on /employees/trash, not "Employee Management"', () => {
+  it('only highlights "Trash Management" when on /trash, not "Employee Management"', () => {
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       user: { role: ROLES.SUPER_ADMIN, name: 'Admin User' },
     });
 
     render(
-      <MemoryRouter initialEntries={['/employees/trash']}>
+      <MemoryRouter initialEntries={['/trash']}>
         <Sidebar isOpen={true} />
       </MemoryRouter>
     );
 
-    const trashLink = screen.getByText('Archived Staff Vault').closest('a');
+    const trashLink = screen.getByText('Trash Management').closest('a');
     const employeeLink = screen.getByText('Employee Management').closest('a');
 
     expect(trashLink).toHaveClass('nav-link-active');
     expect(employeeLink).not.toHaveClass('nav-link-active');
   });
 
-  it('only highlights "Employee Management" when on /employees, not "Archived Staff Vault"', () => {
+  it('only highlights "Employee Management" when on /employees, not "Trash Management"', () => {
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       user: { role: ROLES.SUPER_ADMIN, name: 'Admin User' },
     });
@@ -69,7 +70,7 @@ describe('Sidebar Component Navigation Suite', () => {
     );
 
     const employeeLink = screen.getByText('Employee Management').closest('a');
-    const trashLink = screen.getByText('Archived Staff Vault').closest('a');
+    const trashLink = screen.getByText('Trash Management').closest('a');
 
     expect(employeeLink).toHaveClass('nav-link-active');
     expect(trashLink).not.toHaveClass('nav-link-active');

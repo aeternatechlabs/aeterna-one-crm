@@ -1,11 +1,6 @@
 const Document = require('../vault/document.model');
 const { getR2ConfigSummary, testR2Connection } = require('../vault/storage.service');
 const { getEmailConfigSummary, testEmailConnection, sendEmail } = require('../../services/emailService');
-const {
-  connectResendConfig,
-  disconnectResendConfig,
-  getResendConfigSummary,
-} = require('../../services/email/providers/resend.provider');
 const { asyncHandler, ApiResponse, ApiError } = require('../../utils/devilWrapper');
 
 /**
@@ -187,48 +182,8 @@ const testStorageConnection = asyncHandler(async (req, res) => {
   );
 });
 
-const connectResendController = asyncHandler(async (req, res) => {
-  const { apiKey, fromEmail, senderEmail, fromName, displayName } = req.body;
-  const targetEmail = fromEmail || senderEmail;
-  const targetName = fromName || displayName;
-
-  if (!apiKey || !targetEmail) {
-    throw new ApiError(400, 'Both Resend API Key (e.g. re_123456) and Sender Email are required');
-  }
-
-  const record = await connectResendConfig(
-    {
-      apiKey,
-      fromEmail: targetEmail,
-      fromName: targetName,
-    },
-    req.user?._id
-  );
-
-  return res.status(200).json(
-    new ApiResponse(
-      200,
-      {
-        resend: record,
-      },
-      `Resend email service (${record.senderEmail}) successfully connected and configured`
-    )
-  );
-});
-
-const disconnectResendController = asyncHandler(async (req, res) => {
-  await disconnectResendConfig();
-  return res.status(200).json(
-    new ApiResponse(200, {
-      message: 'Resend email configuration disconnected successfully',
-    })
-  );
-});
-
 module.exports = {
   getIntegrationSettings,
   testEmailDispatch,
   testStorageConnection,
-  connectResendController,
-  disconnectResendController,
 };
