@@ -9,21 +9,36 @@ const services = [
 ];
 
 const reset = '\x1b[0m';
+const dim = '\x1b[90m';
 const children = [];
+let shuttingDown = false;
 
-function prefixStream(stream, label, color) {
+console.log(`${dim}Starting Aeterna One CRM (SERVER + CLIENT)...${reset}`);
+
+function prefixStream(stream, label, color, isError = false) {
   let buffer = '';
+  const writeLine = (rawLine) => {
+    const line = rawLine.replace(/\r/g, '');
+    if (!line.trim()) return;
+    const out = `${color}[${label}]${reset} ${line}`;
+    if (isError) {
+      console.error(out);
+    } else {
+      console.log(out);
+    }
+  };
+
   stream.on('data', (chunk) => {
     buffer += chunk.toString();
     const lines = buffer.split(/\r?\n/);
     buffer = lines.pop() ?? '';
     for (const line of lines) {
-      console.log(`${color}[${label}]${reset} ${line}`);
+      writeLine(line);
     }
   });
   stream.on('end', () => {
     if (buffer) {
-      console.log(`${color}[${label}]${reset} ${buffer}`);
+      writeLine(buffer);
     }
   });
 }
@@ -32,14 +47,15 @@ for (const svc of services) {
   const child = spawn(npmCmd, svc.args, {
     cwd: process.cwd(),
     shell: isWin,
+    env: { ...process.env, FORCE_COLOR: '1' },
     stdio: ['inherit', 'pipe', 'pipe'],
   });
 
-  prefixStream(child.stdout, svc.name, svc.color);
-  prefixStream(child.stderr, svc.name, svc.color);
+  prefixStream(child.stdout, svc.name, svc.color, false);
+  prefixStream(child.stderr, svc.name, svc.color, true);
 
   child.on('exit', (code) => {
-    if (code !== null && code !== 0) {
+    if (!shuttingDown && code !== null && code !== 0) {
       console.error(`${svc.color}[${svc.name}]${reset} exited with code ${code}`);
     }
   });
@@ -48,6 +64,9 @@ for (const svc of services) {
 }
 
 function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n${dim}Shutting down SERVER & CLIENT...${reset}`);
   for (const child of children) {
     if (child.pid) {
       if (isWin) {

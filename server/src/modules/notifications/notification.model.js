@@ -3,10 +3,24 @@ const { ROLES, BRANCHES } = require('../../config/constants');
 
 const NOTIFICATION_TYPES = {
   TASK_ASSIGNED: 'task_assigned',
+  TASK_UPDATED: 'task_updated',
   TASK_OVERDUE: 'task_overdue',
   SLA_ESCALATION: 'sla_escalation',
   CALLBACK_DUE: 'callback_due',
   REACHOUT_LOGGED: 'reachout_logged',
+  LEAD_CREATED: 'lead_created',
+  LEAD_ASSIGNED: 'lead_assigned',
+  LEAD_STATUS_CHANGED: 'lead_status_changed',
+  STAFF_UPDATED: 'staff_updated',
+  ORGANIZATION_UPDATED: 'organization_updated',
+  TRASH_WARNING: 'trash_warning',
+  SYSTEM_ANNOUNCEMENT: 'system_announcement',
+};
+
+const NOTIFICATION_PRIORITIES = {
+  NORMAL: 'normal',
+  IMPORTANT: 'important',
+  CRITICAL: 'critical',
 };
 
 const notificationSchema = new mongoose.Schema(
@@ -31,6 +45,22 @@ const notificationSchema = new mongoose.Schema(
       type: String,
       enum: Object.values(NOTIFICATION_TYPES),
       required: true,
+    },
+    priority: {
+      type: String,
+      enum: Object.values(NOTIFICATION_PRIORITIES),
+      default: NOTIFICATION_PRIORITIES.NORMAL,
+      index: true,
+    },
+    entityType: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    entityId: {
+      type: String,
+      default: '',
+      trim: true,
     },
     title: {
       type: String,
@@ -100,4 +130,5 @@ const Notification = mongoose.model('Notification', notificationSchema);
 module.exports = {
   Notification,
   NOTIFICATION_TYPES,
+  NOTIFICATION_PRIORITIES,
 };

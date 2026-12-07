@@ -1,4 +1,6 @@
+const mongoose = require('mongoose');
 const User = require('./user.model');
+const UserAvatar = require('./userAvatar.model');
 const { asyncHandler, ApiError, ApiResponse, paginate } = require('../../utils/devilWrapper');
 const { ROLES, BRANCHES } = require('../../config/constants');
 
@@ -211,7 +213,35 @@ const getUserSelectOptions = asyncHandler(async (req, res) => {
   );
 });
 
+const getUserAvatar = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ApiError(400, 'Invalid user ID');
+  }
+
+  const avatar = await UserAvatar.findOne({ user: id }).lean();
+  if (!avatar || !avatar.data) {
+    throw new ApiError(404, 'Avatar not found');
+  }
+
+  const buffer = Buffer.isBuffer(avatar.data)
+    ? avatar.data
+    : Buffer.from(avatar.data.buffer || avatar.data);
+  const updatedMs = avatar.updatedAt ? new Date(avatar.updatedAt).getTime() : 0;
+
+  res.setHeader('Content-Type', avatar.mimeType || 'image/webp');
+  res.setHeader('Content-Length', buffer.length);
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  if (updatedMs) {
+    res.setHeader('ETag', `"avatar-${updatedMs}"`);
+  }
+
+  return res.status(200).send(buffer);
+});
+
 module.exports = {
   getUsers,
   getUserSelectOptions,
+  getUserAvatar,
 };

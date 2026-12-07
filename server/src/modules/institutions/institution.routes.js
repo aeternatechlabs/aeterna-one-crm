@@ -1,6 +1,7 @@
 const express = require('express');
 const {
   getInstitutions,
+  getInstitutionOptions,
   getInstitutionStats,
   getInstitution,
   createInstitution,
@@ -25,9 +26,10 @@ const PERMITTED_ROLES = [
   ROLES.APPLICATION_OFFICER,
 ];
 
-const READ_ROLES = [...PERMITTED_ROLES, ROLES.DEVELOPER];
+const READ_ROLES = [...PERMITTED_ROLES, ROLES.MARKETING, ROLES.DEVELOPER];
 
 router.get('/', requireRole(...READ_ROLES), getInstitutions);
+router.get('/options', requireRole(...READ_ROLES), getInstitutionOptions);
 router.get('/stats', requireRole(...READ_ROLES), getInstitutionStats);
 router.get('/:id', requireRole(...READ_ROLES), getInstitution);
 router.post('/', requireRole(...PERMITTED_ROLES), createInstitution);

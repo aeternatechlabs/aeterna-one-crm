@@ -2,6 +2,8 @@
 
 A branch-aware, multi-tenant Overseas Education CRM built for **Aeterna Education Consultancy** (Bengaluru, Mysuru, Belagavi).
 
+**Live Application:** https://aeternaone.aeternatechlabs.com/
+
 ---
 
 ## 🏗️ Architecture & Technology Stack

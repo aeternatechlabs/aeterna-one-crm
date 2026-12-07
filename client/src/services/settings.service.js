@@ -12,12 +12,4 @@ export const settingsService = {
   testStorage: async () => {
     return handleApiCall('post', '/settings/test-storage');
   },
-
-  connectResend: async (data) => {
-    return handleApiCall('post', '/settings/resend/connect', data);
-  },
-
-  disconnectResend: async () => {
-    return handleApiCall('post', '/settings/resend/disconnect');
-  },
 };

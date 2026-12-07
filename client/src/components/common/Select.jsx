@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 
 /**
@@ -27,6 +27,12 @@ export const Select = ({
   hasMore = false,
   isLoadingMore = false,
   onLoadMore = null,
+  searchable = false,
+  searchValue = '',
+  onSearchChange = null,
+  searchPlaceholder = 'Search...',
+  isLoading = false,
+  errorMessage = '',
   id,
   ...props
 }) => {
@@ -200,7 +206,7 @@ export const Select = ({
     (e) => {
       if (!hasMore || isLoadingMore || typeof onLoadMore !== 'function') return;
       const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
-      if (scrollHeight > 0 && (scrollTop + clientHeight) / scrollHeight >= 0.8) {
+      if (scrollHeight > 0 && (scrollTop + clientHeight) / scrollHeight >= 0.7) {
         onLoadMore();
       }
     },
@@ -288,6 +294,28 @@ export const Select = ({
             role="listbox"
             aria-label={label || placeholder}
           >
+            {searchable && (
+              <li
+                className="p-2 border-b border-neutral-100 sticky top-0 bg-white z-10"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <input
+                  type="search"
+                  value={searchValue}
+                  onChange={(e) => onSearchChange?.(e.target.value)}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  className="w-full px-2.5 py-1.5 text-xs border border-neutral-200 rounded-md focus:outline-none focus:border-[#caa050]"
+                />
+              </li>
+            )}
+
+            {errorMessage && (
+              <li className="px-3 py-2 text-xs text-red-600">{errorMessage}</li>
+            )}
+
             {normalizedOptions.map((opt, idx) => {
               const isSelected = String(opt.value) === String(value);
               const isActive = idx === activeIndex;
@@ -335,8 +363,16 @@ export const Select = ({
               );
             })}
 
-            {normalizedOptions.length === 0 && (
+            {isLoading && normalizedOptions.length === 0 && (
+              <li className="dropdown-empty-state">Loading...</li>
+            )}
+
+            {!isLoading && normalizedOptions.length === 0 && (
               <li className="dropdown-empty-state">No options available</li>
+            )}
+
+            {isLoadingMore && (
+              <li className="dropdown-empty-state text-xs">Loading more...</li>
             )}
           </ul>
         )}

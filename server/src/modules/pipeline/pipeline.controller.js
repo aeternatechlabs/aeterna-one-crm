@@ -1,6 +1,7 @@
 const PipelineStudent = require('./pipeline.model');
 const Student = require('../students/student.model');
 const Task = require('../tasks/task.model');
+const { computeTrashStats } = require('../trash/trash.controller');
 const { asyncHandler, ApiError, ApiResponse } = require('../../utils/devilWrapper');
 const { PIPELINE_STAGES, BRANCHES, ROLES, STUDENT_STATUS } = require('../../config/constants');
 const {
@@ -340,6 +341,20 @@ const createStudent = asyncHandler(async (req, res) => {
  * Get Branch-Scoped Admissions Pipeline & Student Dashboard Summary
  * GET /api/v1/pipeline/dashboard-summary
  */
+const computePeriodTrend = (currentCount, previousCount) => {
+  const curr = Number(currentCount) || 0;
+  const prev = Number(previousCount) || 0;
+  if (prev === 0) {
+    if (curr === 0) {
+      return { changePercent: 0, direction: 'neutral', currentCount: 0, previousCount: 0 };
+    }
+    return { changePercent: 100, direction: 'up', currentCount: curr, previousCount: 0 };
+  }
+  const changePercent = Math.round(((curr - prev) / prev) * 100);
+  const direction = changePercent > 0 ? 'up' : changePercent < 0 ? 'down' : 'neutral';
+  return { changePercent, direction, currentCount: curr, previousCount: prev };
+};
+
 const getDashboardSummary = asyncHandler(async (req, res) => {
   const { branch, period = '30' } = req.query;
 
@@ -396,6 +411,71 @@ const getDashboardSummary = asyncHandler(async (req, res) => {
     ...pipelineQuery,
     stage: { $in: visaApprovedStages },
   });
+
+  // Real period-over-period KPI trends (current window vs previous window)
+  const parsedDays = parseInt(period, 10);
+  const periodDays = Number.isFinite(parsedDays) && parsedDays > 0 ? Math.min(parsedDays, 365) : 30;
+  const nowTs = Date.now();
+  const currentStart = new Date(nowTs - periodDays * 86400000);
+  const previousStart = new Date(currentStart.getTime() - periodDays * 86400000);
+
+  const activeStudentStatusFilter = {
+    $in: [STUDENT_STATUS.ACTIVE, STUDENT_STATUS.VISA_APPROVED, STUDENT_STATUS.ENROLLED],
+  };
+
+  const [
+    currLeadsCount,
+    prevLeadsCount,
+    currStudentsCount,
+    prevStudentsCount,
+    currAppsCount,
+    prevAppsCount,
+    currVisasCount,
+    prevVisasCount,
+  ] = await Promise.all([
+    PipelineStudent.countDocuments({ ...pipelineQuery, createdAt: { $gte: currentStart } }),
+    PipelineStudent.countDocuments({
+      ...pipelineQuery,
+      createdAt: { $gte: previousStart, $lt: currentStart },
+    }),
+    Student.countDocuments({
+      ...studentQuery,
+      status: activeStudentStatusFilter,
+      createdAt: { $gte: currentStart },
+    }),
+    Student.countDocuments({
+      ...studentQuery,
+      status: activeStudentStatusFilter,
+      createdAt: { $gte: previousStart, $lt: currentStart },
+    }),
+    PipelineStudent.countDocuments({
+      ...pipelineQuery,
+      stage: { $in: applicationStages },
+      createdAt: { $gte: currentStart },
+    }),
+    PipelineStudent.countDocuments({
+      ...pipelineQuery,
+      stage: { $in: applicationStages },
+      createdAt: { $gte: previousStart, $lt: currentStart },
+    }),
+    PipelineStudent.countDocuments({
+      ...pipelineQuery,
+      stage: { $in: visaApprovedStages },
+      createdAt: { $gte: currentStart },
+    }),
+    PipelineStudent.countDocuments({
+      ...pipelineQuery,
+      stage: { $in: visaApprovedStages },
+      createdAt: { $gte: previousStart, $lt: currentStart },
+    }),
+  ]);
+
+  const trends = {
+    totalLeads: computePeriodTrend(currLeadsCount, prevLeadsCount),
+    activeStudents: computePeriodTrend(currStudentsCount, prevStudentsCount),
+    totalApplications: computePeriodTrend(currAppsCount, prevAppsCount),
+    visasApproved: computePeriodTrend(currVisasCount, prevVisasCount),
+  };
 
   // 2. 7-Stage Ribbon Chevrons
   const [
@@ -531,6 +611,15 @@ const getDashboardSummary = asyncHandler(async (req, res) => {
     tasks = [];
   }
 
+  let trashStats = null;
+  if (req.user?.role === ROLES.SUPER_ADMIN) {
+    try {
+      trashStats = await computeTrashStats({});
+    } catch {
+      trashStats = null;
+    }
+  }
+
   res.status(200).json(
     new ApiResponse(200, {
       message: 'Dashboard summary retrieved successfully',
@@ -542,6 +631,7 @@ const getDashboardSummary = asyncHandler(async (req, res) => {
         totalApplications,
         visasApproved,
       },
+      trends,
       chevrons: {
         new: newCount,
         qualified: qualifiedCount,
@@ -553,6 +643,7 @@ const getDashboardSummary = asyncHandler(async (req, res) => {
       },
       leadTrend,
       tasks,
+      ...(trashStats ? { trashStats } : {}),
     })
   );
 });

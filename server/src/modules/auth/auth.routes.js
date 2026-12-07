@@ -14,6 +14,11 @@ const {
   verifyResetOTP,
   resetPassword,
   changePassword,
+  updateMyProfile,
+  updateMyPreferences,
+  uploadMyAvatar,
+  deleteMyAvatar,
+  logoutAllDevices,
 } = require('./auth.controller');
 const { registerValidator, loginValidator } = require('./auth.validator');
 const { validate } = require('../../middleware/validateMiddleware');
@@ -36,7 +41,12 @@ router.post('/reset-password', authLimiter, resetPassword);
 router.post('/change-password', authLimiter, protect, changePassword);
 router.post('/refresh', refreshLimiter, refresh);
 router.post('/logout', logout);
+router.post('/logout-all', protect, logoutAllDevices);
 router.get('/me', protect, getMe);
+router.patch('/me/profile', protect, updateMyProfile);
+router.patch('/me/preferences', protect, updateMyPreferences);
+router.post('/me/avatar', protect, uploadMyAvatar);
+router.delete('/me/avatar', protect, deleteMyAvatar);
 
 // Centralized Role Permissions & Access Control Inspection
 router.get('/permissions-matrix', protect, getPermissionsMatrix);

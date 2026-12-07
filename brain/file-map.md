@@ -130,3 +130,23 @@
 `utils/generateToken.js` (HS256 sign `{id, role}`),
 `utils/ApiResponse.js` (payload spread), `utils/asyncHandler.js`,
 `utils/ApiError.js`.
+
+## New Modules & Files (Updated Dec 2026)
+
+### Server (`server/src/`)
+| Path | Purpose |
+| :--- | :--- |
+| `modules/users/userAvatar.model.js` | Dedicated `user_avatars` Mongoose model storing WebP binary `Buffer` & metadata |
+| `utils/imageWebp.js` | Pure-Node multipart parser, magic-byte check & Python Pillow WebP converter (with verified WebP fallback) |
+| `modules/exports/*` | Independent Student & Lead Smart Export (`exportConfigs.js`, `exportFormats.js`, `exportAuditLog.model.js`, `export.controller.js`, `export.routes.js`) |
+| `modules/trash/*` | Centralized Trash Management (`trash.controller.js`, `trash.routes.js`, `trashAuditLog.model.js`) |
+| `modules/notifications/*` | Backend-driven role/branch notification system (`notification.model.js`, `notification.service.js`, `notification.controller.js`, `notification.routes.js`) |
+
+### Client (`client/src/`)
+| Path | Purpose |
+| :--- | :--- |
+| `utils/avatarUrl.js` | Env-controlled (`VITE_API_BASE_URL \|\| '/api/v1'`) user avatar URL resolver |
+| `components/settings/*` | Modular user settings tabs (`ProfileSecurityTab.jsx`, `NotificationPrefsTab.jsx`, `WorkspacePrefsTab.jsx`, `MyAccessSummaryTab.jsx`) |
+| `components/exports/SmartExportModal.jsx` + `services/export.service.js` | 7-step customizable Student & Lead export modal & API client |
+| `pages/TrashManagementPage.jsx` + `services/trash.service.js` | Centralized Trash & Archived Staff UI & API client |
+| `hooks/useInstitutionSelectOptions.js` + `hooks/useNotificationQueries.js` | Infinite-scroll institution dropdown & notification TanStack Query hooks |

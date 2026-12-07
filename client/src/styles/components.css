@@ -1080,3 +1080,41 @@ select.form-select-control:focus {
     display: none;
   }
 }
+
+
+/* Shared View Mode Pill Toggles (Leads, Employees, etc.) */
+.view-mode-toggles {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--color-bg-body, #faf7f2);
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-subtle, #ebd9c8);
+}
+
+.view-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary, #6f5747);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.view-mode-btn:hover:not(.active) {
+  background: var(--color-gold-50, #fdf8ee);
+  color: var(--color-maroon-900, #5a0c1e);
+}
+
+.view-mode-btn.active {
+  background: var(--color-maroon-900, #5a0c1e);
+  color: #fff;
+  box-shadow: var(--shadow-warm-sm, 0 1px 3px rgba(90, 12, 30, 0.18));
+}

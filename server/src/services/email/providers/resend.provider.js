@@ -1,5 +1,4 @@
 const { Resend } = require('resend');
-const mongoose = require('mongoose');
 
 const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
@@ -64,111 +63,21 @@ function classifyResendError(error) {
   return err;
 }
 
-async function getActiveResendRecord() {
-  if (mongoose.connection && mongoose.connection.readyState !== 0) {
-    try {
-      const ResendIntegration = require('../../modules/settings/resendIntegration.model');
-      return await ResendIntegration.findOne({ provider: 'resend', isConnected: true });
-    } catch (_) {
-      return null;
-    }
-  }
-  return null;
-}
-
-async function connectResendConfig({ apiKey, fromEmail, fromName }, userId = null) {
-  if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
-    throw new Error('Resend API key is required (e.g. re_123456789)');
-  }
-  if (!fromEmail || typeof fromEmail !== 'string' || !EMAIL_REGEX.test(fromEmail.trim())) {
-    throw new Error('Valid sender email address is required (e.g. noreply@yourdomain.com)');
-  }
-
-  const cleanKey = apiKey.trim();
-  const cleanEmail = fromEmail.trim().toLowerCase();
-  const cleanName = (fromName || 'Aeterna Education Consultancy').trim();
-
-  process.env.RESEND_API_KEY = cleanKey;
-  process.env.EMAIL_FROM = cleanEmail;
-  process.env.EMAIL_SENDER_NAME = cleanName;
-  process.env.EMAIL_PROVIDER = 'resend';
-
-  if (mongoose.connection && mongoose.connection.readyState !== 0) {
-    const ResendIntegration = require('../../modules/settings/resendIntegration.model');
-    let record = await ResendIntegration.findOne({ provider: 'resend' });
-    if (!record) {
-      record = new ResendIntegration({
-        provider: 'resend',
-        apiKey: cleanKey,
-        fromEmail: cleanEmail,
-        fromName: cleanName,
-        isConnected: true,
-        connectedBy: userId,
-        connectedAt: new Date(),
-      });
-    } else {
-      record.apiKey = cleanKey;
-      record.fromEmail = cleanEmail;
-      record.fromName = cleanName;
-      record.isConnected = true;
-      record.connectedBy = userId || record.connectedBy;
-      record.connectedAt = new Date();
-    }
-    await record.save();
-    return {
-      provider: 'resend',
-      senderEmail: record.fromEmail,
-      senderName: record.fromName,
-      isConnected: true,
-      apiKeyMasked: record.getMaskedApiKey(),
-      connectedAt: record.connectedAt,
-    };
-  }
-
-  return {
-    provider: 'resend',
-    senderEmail: cleanEmail,
-    senderName: cleanName,
-    isConnected: true,
-    apiKeyMasked: `${cleanKey.slice(0, 5)}...${cleanKey.slice(-4)}`,
-    connectedAt: new Date(),
-  };
-}
-
-async function disconnectResendConfig() {
-  delete process.env.RESEND_API_KEY;
-
-  if (mongoose.connection && mongoose.connection.readyState !== 0) {
-    const ResendIntegration = require('../../modules/settings/resendIntegration.model');
-    const record = await ResendIntegration.findOne({ provider: 'resend', isConnected: true });
-    if (record) {
-      record.isConnected = false;
-      await record.save();
-    }
-  }
-
-  return { success: true, message: 'Resend email configuration disconnected successfully' };
-}
-
 async function getResendConfigSummary() {
-  const dbRecord = await getActiveResendRecord();
-
-  const apiKey = dbRecord?.apiKey || process.env.RESEND_API_KEY || '';
-  const fromEmail = dbRecord?.fromEmail || process.env.EMAIL_FROM || process.env.RESEND_FROM || process.env.EMAIL_SENDER || 'noreply@aeterna.com';
-  const fromName = dbRecord?.fromName || process.env.EMAIL_SENDER_NAME || 'Aeterna Education Consultancy';
-  const isConnected = Boolean(dbRecord ? dbRecord.isConnected : apiKey);
+  const apiKey = process.env.RESEND_API_KEY || '';
+  const fromEmail = process.env.EMAIL_FROM || process.env.RESEND_FROM || process.env.EMAIL_SENDER || 'noreply@aeterna.com';
+  const fromName = process.env.EMAIL_SENDER_NAME || 'Aeterna Education Consultancy';
+  const isConnected = Boolean(apiKey && apiKey.trim());
 
   return {
     provider: 'resend',
-    isConfigured: Boolean(apiKey && apiKey.trim()),
+    isConfigured: isConnected,
     isConnected,
     senderEmail: fromEmail,
     senderName: fromName,
     apiKeyMasked: apiKey
       ? `${apiKey.slice(0, 5)}...${apiKey.slice(-4)}`
       : 'Not Configured',
-    totalEmailsSent: dbRecord?.totalEmailsSent || 0,
-    connectedAt: dbRecord?.connectedAt || null,
   };
 }
 
@@ -201,16 +110,6 @@ class ResendEmailProvider {
   }
 
   async sendEmail({ to, subject, html, text }) {
-    if (!this.apiKey && mongoose.connection && mongoose.connection.readyState !== 0) {
-      const dbRecord = await getActiveResendRecord();
-      if (dbRecord && dbRecord.apiKey) {
-        this.apiKey = dbRecord.apiKey;
-        this.from = dbRecord.fromEmail || this.from;
-        this.senderName = dbRecord.fromName || this.senderName;
-        this.client = new Resend(this.apiKey);
-      }
-    }
-
     if (!this.isConfigured()) {
       throw new Error(
         'Resend API key is not configured. Set RESEND_API_KEY in server environment before selecting EMAIL_PROVIDER=resend.'
@@ -273,16 +172,6 @@ class ResendEmailProvider {
           throw new Error('Resend API accepted request but returned no message identifier.');
         }
 
-        if (mongoose.connection && mongoose.connection.readyState !== 0) {
-          getActiveResendRecord().then((record) => {
-            if (record) {
-              record.totalEmailsSent = (record.totalEmailsSent || 0) + 1;
-              record.lastTestAt = new Date();
-              record.save().catch(() => {});
-            }
-          }).catch(() => {});
-        }
-
         if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_EMAIL_CONSOLE_LOG === 'true') {
           const maskedSubject = cleanSubject.replace(/\d{6}/g, '******');
           console.log(`✉ [Resend Dispatch Accepted] ID: ${data.id} | To: ${cleanTo} | Subject: ${maskedSubject}`);
@@ -317,7 +206,5 @@ module.exports = {
   validateEmail,
   sanitizeSubject,
   classifyResendError,
-  connectResendConfig,
-  disconnectResendConfig,
   getResendConfigSummary,
 };

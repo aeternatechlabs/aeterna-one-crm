@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import {
   School,
   Building,
@@ -60,7 +61,7 @@ const TYPE_CONFIGS = [
   },
 ];
 
-export const AddInstitutionModal = ({ isOpen, onClose, onInstitutionCreated }) => {
+export const AddInstitutionModal = ({ isOpen, editingInstitution = null, onClose, onInstitutionCreated }) => {
   const [institutionType, setInstitutionType] = useState('school');
   const [formData, setFormData] = useState({
     name: '',
@@ -87,6 +88,55 @@ export const AddInstitutionModal = ({ isOpen, onClose, onInstitutionCreated }) =
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (editingInstitution) {
+      setInstitutionType(editingInstitution.institution_type || 'school');
+      setFormData({
+        name: editingInstitution.name || '',
+        category: editingInstitution.category || '',
+        board_or_affiliation: editingInstitution.board_or_affiliation || '',
+        branch: editingInstitution.branch || BRANCHES.BENGALURU,
+        city: editingInstitution.city || 'Bengaluru',
+        state: editingInstitution.state || 'Karnataka',
+        address: editingInstitution.address || '',
+        contact_person: {
+          name: editingInstitution.contact_person?.name || '',
+          designation: editingInstitution.contact_person?.designation || '',
+          phone: editingInstitution.contact_person?.phone || '',
+          email: editingInstitution.contact_person?.email || '',
+        },
+        official_email: editingInstitution.official_email || '',
+        official_phone: editingInstitution.official_phone || '',
+        website: editingInstitution.website || '',
+        student_intake_capacity: editingInstitution.student_intake_capacity || '',
+        target_destinations: editingInstitution.target_destinations || ['United Kingdom', 'United States', 'Canada', 'Australia'],
+        partnership_status: editingInstitution.partnership_status || 'Prospective',
+        notes: editingInstitution.notes || '',
+      });
+    } else {
+      setInstitutionType('school');
+      setFormData({
+        name: '',
+        category: '',
+        board_or_affiliation: '',
+        branch: BRANCHES.BENGALURU,
+        city: 'Bengaluru',
+        state: 'Karnataka',
+        address: '',
+        contact_person: { name: '', designation: '', phone: '', email: '' },
+        official_email: '',
+        official_phone: '',
+        website: '',
+        student_intake_capacity: '',
+        target_destinations: ['United Kingdom', 'United States', 'Canada', 'Australia'],
+        partnership_status: 'Prospective',
+        notes: '',
+      });
+    }
+    setError('');
+  }, [isOpen, editingInstitution]);
 
   if (!isOpen) return null;
 
@@ -150,12 +200,18 @@ export const AddInstitutionModal = ({ isOpen, onClose, onInstitutionCreated }) =
         city: formData.city.trim(),
       };
 
-      const res = await institutionService.createInstitution(payload);
-      const created = res.institution || res.data?.institution;
-      onInstitutionCreated?.(created);
+      const res = editingInstitution
+        ? await institutionService.updateInstitution(editingInstitution._id, payload)
+        : await institutionService.createInstitution(payload);
+      const saved = res.institution || res.data?.institution;
+      const dupWarn = res.duplicateWarning || res.data?.duplicateWarning;
+      if (dupWarn) {
+        toast(dupWarn, { icon: '⚠️' });
+      }
+      onInstitutionCreated?.(saved);
       onClose();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create institution. Please inspect input.');
+      setError(err?.friendlyMessage || err.response?.data?.message || 'Failed to save institution. Please inspect input.');
     } finally {
       setLoading(false);
     }
@@ -177,7 +233,7 @@ export const AddInstitutionModal = ({ isOpen, onClose, onInstitutionCreated }) =
             </div>
             <div>
               <h2 id="add-institution-modal-title" className="text-base sm:text-lg font-bold text-white tracking-wide">
-                Add New Partner Institution
+                {editingInstitution ? `Edit ${currentConfig.label}` : 'Add New Partner Institution'}
               </h2>
               <p className="text-xs text-[#ebd9c8] font-medium">
                 Catalog Schools, Colleges & Coaching Centers for student pipelines & institutional partnerships
@@ -527,8 +583,14 @@ export const AddInstitutionModal = ({ isOpen, onClose, onInstitutionCreated }) =
               disabled={loading}
               className="px-6 py-2.5 bg-[#5a0c1e] hover:bg-[#4a0817] disabled:opacity-50 text-white text-xs font-bold tracking-wide rounded-xl shadow-md transition-all flex items-center gap-2"
             >
-              <Plus className="w-4 h-4" />
-              {loading ? 'Adding...' : `Add ${currentConfig.label}`}
+              {!editingInstitution && <Plus className="w-4 h-4" />}
+              {loading
+                ? editingInstitution
+                  ? 'Updating...'
+                  : 'Adding...'
+                : editingInstitution
+                ? `Update ${currentConfig.label}`
+                : `Add ${currentConfig.label}`}
             </button>
           </div>
         </form>

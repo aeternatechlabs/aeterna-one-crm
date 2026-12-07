@@ -43,6 +43,9 @@ const EmployeesPage = lazy(() =>
 const ArchivedEmployeesPage = lazy(() =>
   import('../pages/ArchivedEmployeesPage').then((m) => ({ default: m.ArchivedEmployeesPage }))
 );
+const TrashManagementPage = lazy(() =>
+  import('../pages/TrashManagementPage').then((m) => ({ default: m.TrashManagementPage }))
+);
 const UnauthorizedPage = lazy(() =>
   import('../pages/UnauthorizedPage').then((m) => ({ default: m.UnauthorizedPage }))
 );
@@ -180,6 +183,10 @@ export const AppRoutes = () => {
                 <ProtectedRoute
                   allowedRoles={[
                     'super_admin',
+                    'branch_manager',
+                    'counsellor',
+                    'application_officer',
+                    'marketing',
                     'developer',
                   ]}
                 >
@@ -220,6 +227,22 @@ export const AppRoutes = () => {
               }
             />
             <Route
+              path="/trash"
+              element={
+                <ProtectedRoute
+                  allowedRoles={[
+                    'super_admin',
+                    'branch_manager',
+                    'counsellor',
+                    'application_officer',
+                    'developer',
+                  ]}
+                >
+                  <TrashManagementPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/employees/trash"
               element={
                 <ProtectedRoute
@@ -227,7 +250,7 @@ export const AppRoutes = () => {
                     'super_admin',
                   ]}
                 >
-                  <ArchivedEmployeesPage />
+                  <TrashManagementPage />
                 </ProtectedRoute>
               }
             />
@@ -239,7 +262,7 @@ export const AppRoutes = () => {
                     'super_admin',
                   ]}
                 >
-                  <ArchivedEmployeesPage />
+                  <TrashManagementPage />
                 </ProtectedRoute>
               }
             />

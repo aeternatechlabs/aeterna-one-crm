@@ -116,6 +116,12 @@ export const AuthProvider = ({ children }) => {
     [user]
   );
 
+  const updateUser = useCallback((nextUser) => {
+    if (!nextUser) return;
+    setUser(nextUser);
+    localStorage.setItem('aeterna_user', JSON.stringify(nextUser));
+  }, []);
+
   const value = useMemo(
     () => ({
       user,
@@ -124,10 +130,11 @@ export const AuthProvider = ({ children }) => {
       loading,
       login,
       logout,
+      updateUser,
       hasRole,
       hasBranch,
     }),
-    [user, token, loading, login, logout, hasRole, hasBranch]
+    [user, token, loading, login, logout, updateUser, hasRole, hasBranch]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

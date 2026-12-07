@@ -193,13 +193,17 @@ export const NAV_ITEMS = [
     ],
   },
   {
-    path: '/employees/trash',
-    label: 'Archived Staff Vault',
+    path: '/trash',
+    label: 'Trash Management',
     icon: '🗑',
     iconName: 'Trash2',
     end: true,
     roles: [
       ROLES.SUPER_ADMIN,
+      ROLES.BRANCH_MANAGER,
+      ROLES.COUNSELLOR,
+      ROLES.APPLICATION_OFFICER,
+      ROLES.DEVELOPER,
     ],
   },
   {
@@ -209,6 +213,10 @@ export const NAV_ITEMS = [
     iconName: 'Settings',
     roles: [
       ROLES.SUPER_ADMIN,
+      ROLES.BRANCH_MANAGER,
+      ROLES.COUNSELLOR,
+      ROLES.APPLICATION_OFFICER,
+      ROLES.MARKETING,
       ROLES.DEVELOPER,
     ],
   },
@@ -451,5 +459,27 @@ export const DISPOSITION_OUTCOME_LABELS = {
   [DISPOSITION_OUTCOMES.CALLBACK_REQUESTED]: 'Callback Requested',
   [DISPOSITION_OUTCOMES.WRONG_NUMBER]: 'Wrong Number',
   [DISPOSITION_OUTCOMES.LOST_NOT_INTERESTED]: 'Lost / Not Interested',
+};
+
+const LANDING_ROUTE_MAP = {
+  dashboard: '/dashboard',
+  leads: '/leads',
+  pipeline: '/pipeline',
+  tasks: '/tasks',
+  students: '/students',
+};
+
+export const getLandingPathForUser = (user) => {
+  if (!user) return '/dashboard';
+  if (user.role === ROLES.DEVELOPER) return '/developer';
+  const preferredKey = user?.preferences?.defaultLandingPage;
+  const candidatePath = LANDING_ROUTE_MAP[preferredKey];
+  if (candidatePath) {
+    const navItem = NAV_ITEMS.find((item) => item.path === candidatePath);
+    if (!navItem || !navItem.roles || navItem.roles.includes(user.role)) {
+      return candidatePath;
+    }
+  }
+  return '/dashboard';
 };
 

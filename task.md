@@ -1497,3 +1497,132 @@ Every feature must satisfy all applicable checks before it is marked complete:
   - [x] Added `server/test/developer-diagnostics.test.js` (8/8 tests PASS).
   - [x] Verified `server/test/rbac-roles-access.test.js` (14/14 tests PASS — total 22/22 backend tests PASS).
   - [x] Verified `client` Vite production build (`✓ built in 5.71s`, 0 errors).
+
+
+---
+
+## 🗂 Organization & Lead Integration + Centralized Trash Management — Audit & Plan
+
+> **Workflow:** Inspect Existing Code → Update `task.md` → Review Plan → Implement → Test → Update `task.md` → Report Results.  
+> **Constraints:** Follow `RULES.md` (Rules 1–32: no server start/stop, no post-mutation GET refetch, Ponytail minimal viable code, security-first, zero regression).
+
+### 1. Codebase Inspection Summary (Actual Discovered Files & Status)
+
+| Area | Discovered Files | Current State | Status |
+| :--- | :--- | :--- | :--- |
+| **Organizations (`Institution`)** | `server/src/modules/institutions/institution.model.js`, `institution.controller.js`, `institution.routes.js`, `client/src/pages/InstitutionsPage.jsx`, `AddInstitutionModal.jsx`, `hooks/useInstitutionQueries.js` | Single `Institution` collection (`school`, `college`, `coaching_institute`, `university`) with `deletionStage: 'ACTIVE' \| 'TRASH'`. Has `GET /`, `GET /stats`, `POST /`, `PUT /:id`, `DELETE /:id`. Missing: lightweight `/options` endpoint, live lead counts, delete-block on active leads, duplicate warning, restore conflict check, rename audit, edit modal UI. | `Needs Modification` |
+| **Lead Management (`Lead`)** | `server/src/modules/leads/lead.model.js`, `lead.controller.js`, `lead.routes.js`, `client/src/pages/LeadsPage.jsx`, `hooks/useLeadQueries.js` | `Lead` already has optional `institution_id` (`ObjectId` ref `Institution`) & `institution_name`. Missing: backend validation of `institution_id` existence/ACTIVE state, `institution_id` filter in `GET /api/v1/leads`, and frontend Organization dropdown in Lead modal & filter bar. | `Needs Modification` |
+| **Infinite Scroll & Searchable Select** | `client/src/components/common/Select.jsx`, `client/src/hooks/useUserSelectOptions.js`, `client/src/hooks/useDebouncedValue.js` | `Select.jsx` already has `hasMore`, `isLoadingMore`, `onLoadMore` scroll listener (currently `0.8` threshold). `useUserSelectOptions.js` uses TanStack `useInfiniteQuery` + `pagination.hasMore`. Missing: `0.7` (70%) threshold + optional `searchable` / `onSearchChange` in `Select.jsx`, and `useInstitutionSelectOptions.js`. | `Needs Modification` |
+| **Centralized Trash Management** | `client/src/pages/ArchivedEmployeesPage.jsx`, `server/src/modules/employees/employee.controller.js` (`/trash`, `/:id/restore`, `/:id/permanent`), `task.controller.js` (`isDeleted`), `lead.controller.js` (`deletionStage`), `institution.controller.js` (`deletionStage`) | Only Staff (`ArchivedEmployeesPage.jsx` at `/employees/trash` & `/settings/employees/trash`) has Trash UI/restore/permanent delete. Leads, Tasks, and Organizations are soft-deleted without centralized Trash UI, restore, bulk delete, empty section, or empty all. | `New Implementation Required` + `Needs Modification` |
+| **RBAC & Branch Scoping** | `server/src/config/roles.js`, `server/src/middleware/branchMiddleware.js`, `server/src/middleware/roleMiddleware.js`, `client/src/config/constants.js`, `client/src/routes/AppRoutes.jsx` | Centralized `ROLE_PERMISSIONS` & `requireBranchAccess()`. `Institution` supports `BRANCHES.ALL` + branch scoping. Needs `trash` permissions in `roles.js`, Super Admin-only permanent delete/bulk/empty enforcement, and cross-branch shared org support. | `Needs Modification` |
+| **Dashboard Analytics & Warning** | `server/src/modules/pipeline/pipeline.controller.js` (`getDashboardSummary`), `client/src/pages/DashboardPage.jsx`, `server/src/config/constants.js` | `getDashboardSummary` returns metrics, chevrons, real `leadTrend`, real `tasks`. Needs centralized `trashStats` (`total`, `leads`, `staff`, `tasks`, `organizations`) and `100`-record warning threshold card for `Super Admin` only. | `Needs Modification` |
+| **Audit Logging** | `server/src/modules/students/studentAudit.model.js`, `server/src/modules/developer/developerAuditLog.model.js` | Domain-specific audit models exist. Need `TrashAuditLog` (`server/src/modules/trash/trashAuditLog.model.js`) to record Trash moves, restores, permanent deletes, bulk deletes, empty section/all, and org renames/edits. | `New Implementation Required` |
+
+---
+
+### 2. Technical Architecture & Change Plan
+
+1. **Database & Constants**:
+   - `server/src/config/constants.js`: Add `TRASH_WARNING_THRESHOLD = 100`.
+   - `server/src/modules/institutions/institution.model.js`: Add `deletedAt`, `deletedBy`, `normalizedName` (optional helper/index) while preserving all existing records.
+   - `server/src/modules/leads/lead.model.js`: Keep existing `institution_id` (`ObjectId` ref `Institution`, optional single primary org) + add `deletedAt`, `deletedBy`.
+   - `server/src/modules/tasks/task.model.js`: Keep `isDeleted` + add `deletedAt`, `deletedBy` so existing archived tasks work seamlessly.
+   - `server/src/modules/trash/trashAuditLog.model.js`: New audit log schema (`actorId`, `actorEmail`, `actorRole`, `action`, `entityType`, `entityId`, `branch`, `details`, `createdAt`).
+
+2. **Backend API Changes**:
+   - **Institutions (`institution.controller.js`, `institution.routes.js`)**:
+     - `GET /api/v1/institutions/options`: Lightweight paginated `{ _id, name, institution_type, city }` (`limit` default 15, `search`, `pagination.hasMore`) for 70% infinite-scroll dropdown; accessible across authorized branches.
+     - `GET /api/v1/institutions`: Add live `activeLeadCount` per organization via single `Lead.aggregate` (`deletionStage: 'ACTIVE'`, respecting branch scope when requested; zero N+1 queries).
+     - `POST /api/v1/institutions` & `PUT /api/v1/institutions/:id`: Normalized name + address duplicate warning (`confirmDuplicate` bypass or warning flag) without auto-merging; log `ORG_UPDATED` / rename history in `TrashAuditLog`.
+     - `DELETE /api/v1/institutions/:id`: Cross-branch delete block — check `Lead.countDocuments({ institution_id, deletionStage: 'ACTIVE' })` across **all** branches; block with `409` and clear count explanation if `> 0`; otherwise move to `TRASH`, preserve branch/metadata, log `TRASH_MOVE`.
+   - **Leads (`lead.controller.js`)**:
+     - `GET /api/v1/leads`: Add `institution_id` filter.
+     - `POST /api/v1/leads` & `PUT /api/v1/leads/:id`: Validate `institution_id` exists and `deletionStage === 'ACTIVE'` on backend; allow `null`/omitted; allow changing primary organization; store `institution_id` reference.
+     - `DELETE /api/v1/leads/:id`: Set `deletedAt` & `deletedBy` + log `TRASH_MOVE`.
+   - **Tasks (`task.controller.js`)**:
+     - `DELETE /api/v1/tasks/:id`: Set `deletedAt` & `deletedBy` + log `TRASH_MOVE`.
+   - **Centralized Trash (`server/src/modules/trash/`)**:
+     - `GET /api/v1/trash/stats` & `GET /api/v1/trash/:section` (`organizations` | `staff` | `tasks` | `leads`): Paginated, searchable, branch-scoped list + section counts.
+     - `POST /api/v1/trash/:section/:id/restore`: Section-wise RBAC & branch guard + conflict check (active org name conflict, active lead phone conflict, active staff email/code conflict — block with `409`, never auto-merge) + log `RESTORE`.
+     - `DELETE /api/v1/trash/:section/:id/permanent`, `POST /api/v1/trash/:section/bulk-delete`, `DELETE /api/v1/trash/:section/empty`, `DELETE /api/v1/trash/empty-all`: **STRICTLY `ROLES.SUPER_ADMIN` ONLY** (`403` for all other roles), returns affected counts, logs audit trail (`PERMANENT_DELETE`, `BULK_DELETE`, `EMPTY_SECTION`, `EMPTY_ALL`).
+   - **Dashboard (`pipeline.controller.js`)**:
+     - In `getDashboardSummary`, include `trashStats` (`total`, `leads`, `staff`, `tasks`, `organizations`, `warningThreshold: 100`) for `ROLES.SUPER_ADMIN` only.
+
+3. **Frontend Changes**:
+   - **Reuse `Select.jsx`**: Update scroll threshold from `0.8` to `0.7` (70%), add optional `searchable`, `searchValue`, `onSearchChange`, `isLoading` props while staying 100% backward-compatible with existing `<Select />` usages.
+   - **New Hook `useInstitutionSelectOptions.js`**: Mirror `useUserSelectOptions.js` (`useInfiniteQuery` + `useDebouncedValue(search, 350)`), resetting pagination on search change, deduplicating by `_id`.
+   - **`InstitutionsPage.jsx` & `AddInstitutionModal.jsx`**: Display live `activeLeadCount` badge, add Edit Organization support, handle duplicate warning & delete-block explanations.
+   - **`LeadsPage.jsx`**: Add searchable infinite-scroll Organization `<Select />` in Lead create/edit modal and in Lead filter bar.
+   - **`TrashManagementPage.jsx` (`/trash`, plus `/employees/trash` & `/settings/employees/trash` aliases)**: Unified tabs (`Organizations`, `Staff`, `Tasks`, `Leads`), search, branch filter, Restore button (RBAC-aware), and Super Admin-only Permanent Delete / Bulk Delete / Empty Section / Empty All Trash with `ConfirmDialog` showing affected counts.
+   - **`DashboardPage.jsx`**: Super Admin-only inline warning card when `summary.trashStats.total >= 100` (auto-hides `< 100`, no popup), plus Trash breakdown metrics.
+
+---
+
+### 3. Regression Risks & Rollback Strategy
+- **Risks**: Breaking existing `Select.jsx` tests/usages; breaking `ArchivedEmployeesPage.test.jsx` or `employee.routes.js` `/trash` endpoints; breaking `Lead` creation when `institution_id` is omitted or invalid; double-counting Trash stats.
+- **Mitigation**: Keep `Select.jsx` new props strictly optional; keep `/api/v1/employees/trash`, `/:id/restore`, `/:id/permanent` intact for backward compatibility; keep `institution_id` optional in `Lead`; verify existing Vitest + `node:test` suites.
+- **Rollback**: All schema additions are additive (`deletedAt`, `deletedBy`, `TrashAuditLog`); existing `deletionStage` / `isDeleted` records remain untouched and restorable.
+
+---
+
+### 4. Ordered Implementation Phases & Acceptance Criteria
+
+- **Phase A: Backend Models, RBAC & Audit (`Status: Completed`)** — `constants.js` (`TRASH_WARNING_THRESHOLD = 100`), `trashAuditLog.model.js`, additive `deletedAt`/`deletedBy` fields on `Institution` & `Lead`, `roles.js` `trash` permissions.
+- **Phase B: Backend Organization, Lead, Trash & Dashboard APIs (`Status: Completed`)** — `GET /api/v1/institutions/options`, live `Lead.aggregate` `activeLeadCount`, cross-branch delete-block (`409`), restore conflict (`409`), duplicate address warning, Lead `institution_id` validation & filter, `/api/v1/trash/*` endpoints (Super Admin-only permanent/bulk/empty), `getDashboardSummary` `trashStats`.
+- **Phase C: Frontend Infinite Scroll, Organization/Lead Integration & Centralized Trash UI (`Status: Completed`)** — `Select.jsx` (70% scroll threshold + `searchable`), `useInstitutionSelectOptions.js` (debounced `useInfiniteQuery`), `InstitutionsPage.jsx` + `AddInstitutionModal.jsx` (edit + live counts), `LeadsPage.jsx` (searchable infinite-scroll org select & filter), `TrashManagementPage.jsx` + `constants.js` + `AppRoutes.jsx` (Organizations/Staff/Tasks/Leads tabs + `/employees/trash` alias), `DashboardPage.jsx` (Super Admin-only 100-record warning card & breakdown).
+- **Phase D: Testing & Verification (`Status: Completed`)** — `node --test` (`org-lead-trash-integration.test.js`, `developer-diagnostics.test.js`, `rbac-roles-access.test.js`, `day45-1-dashboard-apis.test.js`: **35/35 pass**); `oxlint` (**0 errors**); Vitest (`SelectInfiniteScroll.test.jsx`, `InstitutionsPage.test.jsx`, `LeadsPage.test.jsx`, `DashboardTasksVerification.test.jsx`, `Sidebar.test.jsx`: **17/17 pass**); `vite build` (**✓ built in 4.18s**).
+
+
+---
+
+## 🔔 Intelligent Role-Based Notification System — Audit & Plan
+
+> **Architecture:** Purely backend-driven REST API + MongoDB storage. Strictly **no** WebSocket, Socket.IO, push notifications, FCM, or background polling. Fetches on login/mount and when opening the notification panel.
+
+### 1. Inspection Findings & Status
+
+| Component | Existing Files | Current State | Status |
+| :--- | :--- | :--- | :--- |
+| **Schema** | `server/src/modules/notifications/notification.model.js` | Has `recipient`, `recipientRole`, `branch`, `type` (`TASK_ASSIGNED`, `TASK_OVERDUE`, `SLA_ESCALATION`, `CALLBACK_DUE`, `REACHOUT_LOGGED`), `title`, `message`, `taskId`, `leadId`, `studentId`, `isRead`, `readAt`, `actionLink`, `dedupKey`, `{ recipient: 1, isRead: 1, createdAt: -1 }` index. Missing `priority` (`normal`/`important`/`critical`), `entityType`/`entityId`, and event types (`LEAD_*`, `TASK_UPDATED`, `STAFF_UPDATED`, `ORGANIZATION_UPDATED`, `TRASH_WARNING`, `SYSTEM_ANNOUNCEMENT`). | `Needs Modification` |
+| **Service & Dispatcher** | `server/src/modules/notifications/notification.service.js` | Has `createIdempotentNotification`, `getUserNotifications` (paginated), `markNotificationAsRead`, `markAllAsRead`. Missing role/branch-aware `dispatchRoleNotification` and `getUnreadCount`. | `Needs Modification` |
+| **Controller & Routes** | `server/src/modules/notifications/notification.controller.js`, `notification.routes.js` | Has `GET /`, `PATCH /:id/read`, `POST /mark-all-read` behind `protect`. Missing `GET /unread-count` and `404` ownership guard on `markAsRead`. | `Needs Modification` |
+| **Event Triggers** | `lead.controller.js`, `task.controller.js`, `employee.controller.js`, `institution.controller.js` | Only `convertToStudent` in `lead.controller.js` creates a notification. Missing triggers on lead create/assign/status change, task create/update/complete, staff create/update/trash/restore, and organization create/update. *(Note: No Leave/Attendance module exists in codebase; HR/staff events map to `employee.controller.js`.)* | `Needs Modification` |
+| **Frontend Bell & Panel** | `client/src/components/layout/Header.jsx`, `hooks/useNotificationQueries.js`, `services/notification.service.js` | Existing bell badge, dropdown, `markAsRead`, `markAllAsRead` via TanStack Query. Missing: refetch on panel open, priority indicator, timestamp, loading state, pagination/history ("Load more"), and RBAC route check before navigation. | `Needs Modification` |
+
+---
+
+### 2. Implementation Status (`Completed`)
+1. **Backend Schema & Service (`Completed`)**: Extended `notification.model.js` (`priority`, `entityType`, `entityId`, expanded `NOTIFICATION_TYPES`), added `dispatchRoleNotification` & `getUnreadNotificationCount` in `notification.service.js`, added `GET /api/v1/notifications/unread-count` and `404` ownership check on `PATCH /api/v1/notifications/:id/read`.
+2. **Backend Event Integration (`Completed`)**: Wired `dispatchRoleNotification` into `lead.controller.js`, `task.controller.js`, `institution.controller.js`, and `employee.controller.js` with `dedupKey` deduplication.
+3. **Frontend Bell & Panel (`Completed`)**: Updated `Header.jsx`, `useNotificationQueries.js`, and `notification.service.js` to refetch on panel open (zero polling/WebSocket), show priority badges, loading state, history pagination (`Load older notifications`), and RBAC navigation checks (`NAV_ITEMS`).
+4. **Testing & Verification (`Completed`)**: `node --test` (`notifications-rbac.test.js`, `org-lead-trash-integration.test.js`, `rbac-roles-access.test.js`: **24/24 pass, 0 fail**); `oxlint` (**0 warnings, 0 errors**); `vite build` (**✓ built in 3.80s**).
+
+
+---
+
+## 📤 Smart Student & Lead Data Export System — Audit & Plan
+
+> **Objective:** Independent, backend-driven customizable data export for **Students** and **Leads** with grouped field selection, drag-and-drop column ordering, 4 pagination modes (`all`, `individual`, `range`, `single`) + custom page size, filters, preview, and Excel (`.xlsx`) / CSV (`.csv`) generation.
+
+### 1. Codebase Inspection Summary
+
+| Area | Discovered Files & Findings | Status |
+| :--- | :--- | :--- |
+| **Student Schema & APIs** | `server/src/modules/students/student.model.js`, `student.controller.js`. Fields: `studentId`, `branch`, `status`, `studentName`, `email`, `phone`, `identity` (`dob`, `gender`, `address.*`, `passport.*`, `emergencyContact.*`), `academics` (`highestQualification`, `undergradCgpa`, `activeBacklogs`, `totalBacklogs`), `financial` (`annualBudget`, `budgetCurrency`, `fundingSource`, `loanStatus`, `loanSanctionAmount`, `sponsorDetails.*`), `preferences` (`destinationCountries`, `targetDegreeLevel`, `targetFieldsOfStudy`, `targetIntakes`), `assignedCounsellorName`, `assignedApplicationOfficerName`, `createdAt`, `updatedAt`. `applyRoleBasedMasking()` restricts sensitive PII (`passportNumber`, `sponsorDetails.annualIncome`) for non-Manager/Super-Admin roles. | `Needs Modification` (add export config & endpoint) |
+| **Lead Schema & APIs** | `server/src/modules/leads/lead.model.js`, `lead.controller.js`. Fields: `name`, `phone_number`, `email`, `branch`, `department`, `destination_country`, `study_level`, `intake_target`, `institution_id` (populated `name`), `institution_name`, `current_status`, `priority`, `assigned_to` (populated `name`), `follow_up_date`, `follow_up_time`, `last_call_date`, `total_call_attempts`, `source`, `converted_to_student`, `converted_at`, `notes`, `createdAt`, `updatedAt`. | `Needs Modification` (add export config & endpoint) |
+| **RBAC & Branch Auth** | `server/src/config/roles.js`, `requirePermission`, `requireBranchAccess`. `leads.export` is `[ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER]`. Missing `students.export` in `roles.js`. | `Needs Modification` |
+| **Excel / CSV Libraries** | `server/package.json` has NO `xlsx`/`exceljs` package; Rule 2 forbids `npm install` without permission. Node.js built-in `zlib` (`deflateRawSync`) is available for pure-Node OpenXML `.xlsx` + UTF-8 `.csv` generation with zero external dependencies. | `New Implementation Required` |
+| **Export Audit Logging** | `TrashAuditLog` / `DeveloperAuditLog` patterns exist. Add `ExportAuditLog` (`server/src/modules/exports/exportAuditLog.model.js`) to log actor, module, filters, format, fields, recordCount, branch, and timestamp. | `New Implementation Required` |
+| **Frontend UI & Routes** | `LeadsPage.jsx`, `Student360Page.jsx`, `Select.jsx`, `Button.jsx`, `Modal.jsx`, `Card.jsx`, `Badge.jsx`. No export wizard/modal exists yet. | `New Implementation Required` + `Needs Modification` |
+
+---
+
+### 2. Implementation Status (`Completed`)
+
+1. **Backend Shared Export Engine (`Completed`)**:
+   - `server/src/modules/exports/exportFormats.js`: Pure-Node UTF-8 BOM `.csv` + pure-Node OpenXML `.xlsx` (`zlib.deflateRawSync`, bold header, auto-filter, column widths, numeric/date formatting).
+   - `server/src/modules/exports/exportConfigs.js`: Completely separate whitelisted field catalogs, filter builders, and sort whitelists for `students` & `leads` (with role-restricted sensitive PII fields).
+   - `server/src/modules/exports/exportAuditLog.model.js`, `export.controller.js`, `export.routes.js`, `v1.js`: `GET /api/v1/exports/metadata/:module`, `POST /api/v1/exports/preview`, `POST /api/v1/exports/generate` (validating `all`, `individual`, `range`, `single` pagination, `pageSize` 1–200, deterministic sorting, deduplication, and `ExportAuditLog`).
+2. **RBAC (`Completed`)**: Added `students.export: [ROLES.SUPER_ADMIN, ROLES.BRANCH_MANAGER]` in `server/src/config/roles.js`.
+3. **Frontend Smart Export UI (`Completed`)**: Created `export.service.js` & `SmartExportModal.jsx` (grouped field selection, search, Select/Deselect All, drag-and-drop/arrow column ordering, filters, 4 pagination modes + custom page size, manual `.xlsx`/`.csv` selection, preview summary, and download), wired independently into `LeadsPage.jsx` (`module="leads"`) and `Student360Page.jsx` (`module="students"`).
+4. **Testing & Verification (`Completed`)**: `node --test` (`smart-export.test.js`, `rbac-roles-access.test.js`: **19/19 pass, 0 fail**); `oxlint` (**0 errors**); Vitest (`SmartExportModal.test.jsx`, `LeadsPage.test.jsx`: **6/6 pass**); `vite build` (**✓ built in 4.78s**).

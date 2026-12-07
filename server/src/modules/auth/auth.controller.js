@@ -2,9 +2,11 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../users/user.model');
+const UserAvatar = require('../users/userAvatar.model');
 const SystemSetup = require('./systemSetup.model');
 const DeveloperAuditLog = require('../developer/developerAuditLog.model');
 const { validatePasswordComplexity } = require('../../utils/passwordPolicy');
+const { parseMultipartSingleFile, validateAndConvertToWebp } = require('../../utils/imageWebp');
 const { sendPasswordResetOTP, sendSuperAdminProvisioningOTP } = require('../../services/emailService');
 const {
   asyncHandler,
@@ -973,6 +975,249 @@ const changePassword = asyncHandler(async (req, res) => {
   );
 });
 
+const sanitizeSelfUser = (userDoc) => {
+  const raw = userDoc && typeof userDoc.toObject === 'function' ? userDoc.toObject() : { ...userDoc };
+  delete raw.password;
+  delete raw.failedLoginAttempts;
+  delete raw.lockUntil;
+  delete raw.tokenVersion;
+  delete raw.resetOTP;
+  delete raw.resetOTPExpires;
+  delete raw.resetToken;
+  delete raw.resetTokenExpires;
+  delete raw.__v;
+  raw.mustChangePassword = Boolean(raw.mustChangePassword);
+  return raw;
+};
+
+const ALLOWED_LANDING_PAGES = ['dashboard', 'leads', 'pipeline', 'tasks', 'students'];
+const ALLOWED_LEADS_VIEWS = ['table', 'cards'];
+const ALLOWED_PAGE_SIZES = [10, 20, 50, 100];
+const ALLOWED_TABLE_DENSITIES = ['comfortable', 'compact'];
+const ALLOWED_NOTIFICATION_KEYS = [
+  'leads',
+  'followUps',
+  'tasks',
+  'staffUpdates',
+  'announcements',
+  'emailAlerts',
+];
+
+/**
+ * Update current authenticated user's safe profile fields (name, phone only)
+ * PATCH /api/v1/auth/me/profile
+ */
+const updateMyProfile = asyncHandler(async (req, res) => {
+  const updates = {};
+
+  if (req.body.name !== undefined) {
+    const trimmedName = String(req.body.name || '').trim();
+    if (trimmedName.length < 2 || trimmedName.length > 60) {
+      throw new ApiError(400, 'Name must be between 2 and 60 characters');
+    }
+    updates.name = trimmedName;
+  }
+
+  if (req.body.phone !== undefined) {
+    const trimmedPhone = String(req.body.phone || '').trim();
+    if (trimmedPhone.length > 25) {
+      throw new ApiError(400, 'Phone number cannot exceed 25 characters');
+    }
+    updates.phone = trimmedPhone;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    throw new ApiError(400, 'No valid profile fields provided (allowed: name, phone)');
+  }
+
+  const updated = await User.findByIdAndUpdate(
+    req.user._id,
+    { $set: updates },
+    { new: true, runValidators: true }
+  );
+
+  if (!updated) {
+    throw new ApiError(404, 'User not found');
+  }
+
+  res.status(200).json(
+    new ApiResponse(200, {
+      message: 'Profile updated successfully',
+      user: sanitizeSelfUser(updated),
+    })
+  );
+});
+
+/**
+ * Update current authenticated user's personal workspace & notification preferences
+ * PATCH /api/v1/auth/me/preferences
+ */
+const updateMyPreferences = asyncHandler(async (req, res) => {
+  const {
+    defaultLandingPage,
+    leadsDefaultView,
+    defaultPageSize,
+    tableDensity,
+    notifications,
+  } = req.body || {};
+
+  const prefUpdates = {};
+
+  if (defaultLandingPage !== undefined) {
+    if (!ALLOWED_LANDING_PAGES.includes(defaultLandingPage)) {
+      throw new ApiError(400, `Invalid defaultLandingPage. Allowed: ${ALLOWED_LANDING_PAGES.join(', ')}`);
+    }
+    prefUpdates['preferences.defaultLandingPage'] = defaultLandingPage;
+  }
+
+  if (leadsDefaultView !== undefined) {
+    if (!ALLOWED_LEADS_VIEWS.includes(leadsDefaultView)) {
+      throw new ApiError(400, `Invalid leadsDefaultView. Allowed: ${ALLOWED_LEADS_VIEWS.join(', ')}`);
+    }
+    prefUpdates['preferences.leadsDefaultView'] = leadsDefaultView;
+  }
+
+  if (defaultPageSize !== undefined) {
+    const parsedSize = Number(defaultPageSize);
+    if (!ALLOWED_PAGE_SIZES.includes(parsedSize)) {
+      throw new ApiError(400, `Invalid defaultPageSize. Allowed: ${ALLOWED_PAGE_SIZES.join(', ')}`);
+    }
+    prefUpdates['preferences.defaultPageSize'] = parsedSize;
+  }
+
+  if (tableDensity !== undefined) {
+    if (!ALLOWED_TABLE_DENSITIES.includes(tableDensity)) {
+      throw new ApiError(400, `Invalid tableDensity. Allowed: ${ALLOWED_TABLE_DENSITIES.join(', ')}`);
+    }
+    prefUpdates['preferences.tableDensity'] = tableDensity;
+  }
+
+  if (notifications !== undefined) {
+    if (typeof notifications !== 'object' || notifications === null || Array.isArray(notifications)) {
+      throw new ApiError(400, 'notifications must be a key-value object');
+    }
+    for (const key of ALLOWED_NOTIFICATION_KEYS) {
+      if (notifications[key] !== undefined) {
+        if (typeof notifications[key] !== 'boolean') {
+          throw new ApiError(400, `notifications.${key} must be a boolean`);
+        }
+        prefUpdates[`preferences.notifications.${key}`] = notifications[key];
+      }
+    }
+  }
+
+  if (Object.keys(prefUpdates).length === 0) {
+    throw new ApiError(400, 'No valid preference fields provided');
+  }
+
+  const updated = await User.findByIdAndUpdate(
+    req.user._id,
+    { $set: prefUpdates },
+    { new: true, runValidators: true }
+  );
+
+  if (!updated) {
+    throw new ApiError(404, 'User not found');
+  }
+
+  res.status(200).json(
+    new ApiResponse(200, {
+      message: 'Preferences saved successfully',
+      user: sanitizeSelfUser(updated),
+    })
+  );
+});
+
+/**
+ * Upload & convert profile photo to WebP binary stored in UserAvatar collection
+ * POST /api/v1/auth/me/avatar
+ */
+const uploadMyAvatar = asyncHandler(async (req, res) => {
+  const file = await parseMultipartSingleFile(req);
+  const webp = await validateAndConvertToWebp(file.buffer, file.mimeType);
+
+  await UserAvatar.findOneAndUpdate(
+    { user: req.user._id },
+    {
+      $set: {
+        user: req.user._id,
+        data: webp.buffer,
+        mimeType: 'image/webp',
+        sizeBytes: webp.sizeBytes,
+        width: webp.width,
+        height: webp.height,
+        originalName: String(file.originalName || 'avatar').slice(0, 180),
+      },
+    },
+    { upsert: true, new: true }
+  );
+
+  const updatedUser = await User.findByIdAndUpdate(
+    req.user._id,
+    { $set: { avatarUpdatedAt: new Date() } },
+    { new: true }
+  );
+
+  res.status(200).json(
+    new ApiResponse(200, {
+      message: 'Profile photo converted to WebP and saved successfully',
+      user: sanitizeSelfUser(updatedUser),
+      avatar: {
+        mimeType: 'image/webp',
+        sizeBytes: webp.sizeBytes,
+        width: webp.width,
+        height: webp.height,
+      },
+    })
+  );
+});
+
+/**
+ * Remove current user's profile photo from UserAvatar collection
+ * DELETE /api/v1/auth/me/avatar
+ */
+const deleteMyAvatar = asyncHandler(async (req, res) => {
+  await UserAvatar.deleteOne({ user: req.user._id });
+  const updatedUser = await User.findByIdAndUpdate(
+    req.user._id,
+    { $set: { avatarUpdatedAt: null } },
+    { new: true }
+  );
+
+  res.status(200).json(
+    new ApiResponse(200, {
+      message: 'Profile photo removed successfully',
+      user: sanitizeSelfUser(updatedUser),
+    })
+  );
+});
+
+/**
+ * Invalidate all active JWT sessions across all devices for current user
+ * POST /api/v1/auth/logout-all
+ */
+const logoutAllDevices = asyncHandler(async (req, res) => {
+  await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
+
+  const isProduction = process.env.NODE_ENV === 'production';
+  res.clearCookie('accessToken', {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? 'strict' : 'lax',
+  });
+  res.clearCookie('refreshToken', {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? 'strict' : 'lax',
+  });
+
+  res.status(200).json(
+    new ApiResponse(200, {
+      message: 'Signed out from all devices successfully. Please log in again.',
+    })
+  );
+});
+
 module.exports = {
   setupDeveloper,
   requestSuperAdminOtp,
@@ -981,6 +1226,11 @@ module.exports = {
   login,
   getMe,
   logout,
+  logoutAllDevices,
+  updateMyProfile,
+  updateMyPreferences,
+  uploadMyAvatar,
+  deleteMyAvatar,
   refresh,
   createTokens,
   getPermissionsMatrix,

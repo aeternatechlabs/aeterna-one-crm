@@ -33,10 +33,15 @@ export const useNotifications = (params = { limit: 10 }, queryOptions = {}) => {
     return rawData?.unreadCount ?? 0;
   }, [rawData]);
 
+  const pagination = useMemo(() => {
+    return rawData?.pagination || { page: 1, totalPages: 1, hasMore: false };
+  }, [rawData]);
+
   return {
     ...query,
     notifications,
     unreadCount,
+    pagination,
   };
 };
 

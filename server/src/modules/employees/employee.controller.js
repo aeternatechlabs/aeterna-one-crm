@@ -4,6 +4,8 @@ const User = require('../users/user.model');
 const { asyncHandler, ApiError, ApiResponse } = require('../../utils/devilWrapper');
 const { ROLES, BRANCHES } = require('../../config/constants');
 const { validatePasswordComplexity } = require('../../utils/passwordPolicy');
+const { dispatchRoleNotification } = require('../notifications/notification.service');
+const { NOTIFICATION_TYPES, NOTIFICATION_PRIORITIES } = require('../notifications/notification.model');
 
 /**
  * Generates a cryptographically strong, unique temporary password that strictly meets
@@ -178,7 +180,7 @@ const getEmployees = asyncHandler(async (req, res) => {
 
   if (shouldPopulate) {
     dbQuery = dbQuery
-      .populate('user_id', 'name email role branch isActive lastLogin phone')
+      .populate('user_id', 'name email role branch isActive lastLogin phone avatarUpdatedAt')
       .populate('manager_id', 'first_name last_name employee_code email department')
       .populate('deletedBy', 'name email role');
   }
@@ -224,7 +226,7 @@ const getTrashEmployees = asyncHandler(async (req, res) => {
  */
 const getEmployee = asyncHandler(async (req, res) => {
   const employee = await Employee.findById(req.params.id)
-    .populate('user_id', 'name email role branch isActive lastLogin phone')
+    .populate('user_id', 'name email role branch isActive lastLogin phone avatarUpdatedAt')
     .populate('manager_id', 'first_name last_name employee_code email department')
     .populate('deletedBy', 'name email role')
     .lean();
@@ -518,7 +520,7 @@ const updateEmployee = asyncHandler(async (req, res) => {
   }
 
   const updated = await Employee.findById(employee._id)
-    .populate('user_id', 'name email role branch isActive lastLogin phone')
+    .populate('user_id', 'name email role branch isActive lastLogin phone avatarUpdatedAt')
     .populate('manager_id', 'first_name last_name employee_code email department')
     .lean();
 
@@ -675,6 +677,20 @@ const restoreEmployee = asyncHandler(async (req, res) => {
       isActive: isNowActive,
     });
   }
+
+  await dispatchRoleNotification({
+    roles: [ROLES.SUPER_ADMIN],
+    branch: employee.branch,
+    type: NOTIFICATION_TYPES.STAFF_UPDATED,
+    priority: NOTIFICATION_PRIORITIES.IMPORTANT,
+    title: `Staff Restored: ${employee.first_name} ${employee.last_name}`,
+    message: `${employee.first_name} ${employee.last_name} (${employee.employee_code}) was restored from Trash.`,
+    entityType: 'staff',
+    entityId: employee._id,
+    actionLink: '/employees',
+    eventKey: `staff-restore-${employee._id}-${Date.now()}`,
+    excludeUserId: req.user?._id,
+  }).catch(() => null);
 
   res.status(200).json(
     new ApiResponse(200, {

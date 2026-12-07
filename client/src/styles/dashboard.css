@@ -186,16 +186,23 @@
   margin-top: 2px;
 }
 
+.metric-trend-pill.is-down {
+  color: var(--color-danger, #dc2626);
+}
+
+.metric-trend-pill.is-neutral {
+  color: var(--color-text-secondary, #6b7280);
+}
+
 .metric-card-watermark {
   position: absolute;
   right: -4px;
-  bottom: -4px;
+  bottom: 10px;
   width: 58px;
   height: auto;
   aspect-ratio: 110 / 86;
-  opacity: 0.72;
   pointer-events: none;
-  transform: rotate(-16deg);
+  transform: rotate(-14deg);
   transform-origin: bottom right;
   filter: drop-shadow(0 2px 6px rgba(231, 185, 74, 0.22));
   transition: opacity 0.25s ease, transform 0.25s ease;

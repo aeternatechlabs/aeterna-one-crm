@@ -1,4 +1,7 @@
 const Task = require('./task.model');
+const { recordTrashAudit } = require('../trash/trashAuditLog.model');
+const { dispatchRoleNotification } = require('../notifications/notification.service');
+const { NOTIFICATION_TYPES, NOTIFICATION_PRIORITIES } = require('../notifications/notification.model');
 const User = require('../users/user.model');
 const { asyncHandler, ApiError, ApiResponse } = require('../../utils/devilWrapper');
 const { ROLES, BRANCHES, TASK_STATUSES, DISPOSITION_OUTCOMES } = require('../../config/constants');
@@ -326,6 +329,24 @@ const createTask = asyncHandler(async (req, res) => {
 
   const task = await Task.create(taskData);
 
+  await dispatchRoleNotification({
+    userIds: [task.assignedTo],
+    branch: task.branch,
+    type: NOTIFICATION_TYPES.TASK_ASSIGNED,
+    priority:
+      task.priority === 'high'
+        ? NOTIFICATION_PRIORITIES.IMPORTANT
+        : NOTIFICATION_PRIORITIES.NORMAL,
+    title: `Task Assigned: ${task.title}`,
+    message: `New task for ${task.candidateName} due ${new Date(task.dueDate).toLocaleDateString('en-IN')}.`,
+    entityType: 'task',
+    entityId: task._id,
+    taskId: task._id,
+    actionLink: '/tasks',
+    eventKey: `task-assign-${task._id}-${task.assignedTo}`,
+    excludeUserId: req.user._id,
+  }).catch(() => null);
+
   res.status(201).json(new ApiResponse(201, task));
 });
 
@@ -391,6 +412,21 @@ const updateTask = asyncHandler(async (req, res) => {
   }
 
   await task.save();
+
+  await dispatchRoleNotification({
+    userIds: [task.assignedTo, task.assignedBy].filter(Boolean),
+    branch: task.branch,
+    type: NOTIFICATION_TYPES.TASK_UPDATED,
+    priority: NOTIFICATION_PRIORITIES.NORMAL,
+    title: `Task Updated: ${task.title}`,
+    message: `${req.user.name || 'Staff'} updated task for ${task.candidateName}.`,
+    entityType: 'task',
+    entityId: task._id,
+    taskId: task._id,
+    actionLink: '/tasks',
+    eventKey: `task-update-${task._id}-${Date.now()}`,
+    excludeUserId: req.user._id,
+  }).catch(() => null);
 
   res.status(200).json(new ApiResponse(200, task));
 });
@@ -460,6 +496,21 @@ const logReachout = asyncHandler(async (req, res) => {
 
   await task.save();
 
+  await dispatchRoleNotification({
+    userIds: [task.assignedTo, task.assignedBy].filter(Boolean),
+    branch: task.branch,
+    type: NOTIFICATION_TYPES.TASK_UPDATED,
+    priority: NOTIFICATION_PRIORITIES.NORMAL,
+    title: `Task Completed: ${task.title}`,
+    message: `${req.user.name || 'Staff'} completed task for ${task.candidateName}.`,
+    entityType: 'task',
+    entityId: task._id,
+    taskId: task._id,
+    actionLink: '/tasks',
+    eventKey: `task-complete-${task._id}`,
+    excludeUserId: req.user._id,
+  }).catch(() => null);
+
   res.status(200).json(new ApiResponse(200, task));
 });
 
@@ -497,6 +548,21 @@ const completeTask = asyncHandler(async (req, res) => {
 
   await task.save();
 
+  await dispatchRoleNotification({
+    userIds: [task.assignedTo, task.assignedBy].filter(Boolean),
+    branch: task.branch,
+    type: NOTIFICATION_TYPES.TASK_UPDATED,
+    priority: NOTIFICATION_PRIORITIES.NORMAL,
+    title: `Task Completed: ${task.title}`,
+    message: `${req.user.name || 'Staff'} completed task for ${task.candidateName}.`,
+    entityType: 'task',
+    entityId: task._id,
+    taskId: task._id,
+    actionLink: '/tasks',
+    eventKey: `task-complete-${task._id}`,
+    excludeUserId: req.user._id,
+  }).catch(() => null);
+
   res.status(200).json(new ApiResponse(200, task));
 });
 
@@ -528,6 +594,15 @@ const deleteTask = asyncHandler(async (req, res) => {
   task.deletedBy = req.user._id;
 
   await task.save();
+
+  await recordTrashAudit({
+    req,
+    action: 'TRASH_MOVE',
+    entityType: 'tasks',
+    entityId: task._id,
+    branch: task.branch,
+    details: { title: task.title, candidateName: task.candidateName },
+  });
 
   res.status(200).json(new ApiResponse(200, { message: 'Task deleted successfully.' }));
 });

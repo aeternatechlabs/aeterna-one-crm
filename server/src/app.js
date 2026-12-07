@@ -173,6 +173,47 @@ app.use(cookieParser());
 
 // 5. HTTP Request Logging
 morgan.token('id', (req) => req.id || '-');
+const ANSI = {
+  reset: '\x1b[0m',
+  dim: '\x1b[90m',
+  cyan: '\x1b[36m',
+  green: '\x1b[32m',
+  yellow: '\x1b[33m',
+  red: '\x1b[31m',
+  magenta: '\x1b[35m',
+};
+const METHOD_COLORS = {
+  GET: ANSI.cyan,
+  POST: ANSI.green,
+  PUT: ANSI.yellow,
+  PATCH: ANSI.yellow,
+  DELETE: ANSI.red,
+};
+
+function formatDevRequestLog(tokens, req, res) {
+  const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  const method = tokens.method(req, res) || 'REQ';
+  const methodColor = METHOD_COLORS[method] || ANSI.magenta;
+  const status = Number(tokens.status(req, res)) || 0;
+  const statusColor =
+    status >= 500 ? ANSI.red : status >= 400 ? ANSI.yellow : status >= 300 ? ANSI.cyan : ANSI.green;
+  const rtNum = Number(tokens['response-time'](req, res)) || 0;
+  const rtColor = rtNum >= 500 ? ANSI.red : rtNum >= 150 ? ANSI.yellow : ANSI.dim;
+  const rtText = `${rtNum.toFixed(1).padStart(6)} ms`;
+  const url = tokens.url(req, res) || '/';
+  const shortId = (req.id || '').replace(/^req-/, '').slice(0, 8);
+  const actor = req.user?.role ? ` ${req.user.role}` : '';
+
+  return [
+    `${ANSI.dim}${time}${ANSI.reset}`,
+    `${methodColor}${method.padEnd(6)}${ANSI.reset}`,
+    `${statusColor}${String(status).padEnd(3)}${ANSI.reset}`,
+    `${rtColor}${rtText}${ANSI.reset}`,
+    url,
+    `${ANSI.dim}[${shortId}${actor}]${ANSI.reset}`,
+  ].join(' | ');
+}
+
 if (process.env.LOG_FORMAT === 'json') {
   app.use(
     morgan((tokens, req, res) =>
@@ -189,7 +230,7 @@ if (process.env.LOG_FORMAT === 'json') {
     )
   );
 } else if (process.env.NODE_ENV === 'development') {
-  app.use(morgan(':id :method :url :status :response-time ms'));
+  app.use(morgan(formatDevRequestLog));
 } else {
   app.use(morgan(':id :remote-addr - :remote-user [:date[clf]] ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent" - :response-time ms'));
 }

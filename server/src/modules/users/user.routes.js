@@ -1,5 +1,5 @@
 const express = require('express');
-const { getUsers, getUserSelectOptions } = require('./user.controller');
+const { getUsers, getUserSelectOptions, getUserAvatar } = require('./user.controller');
 const { protect } = require('../../middleware/authMiddleware');
 const { requireRole } = require('../../middleware/roleMiddleware');
 const { requireBranchAccess } = require('../../middleware/branchMiddleware');
@@ -7,6 +7,9 @@ const { ROLES } = require('../../config/constants');
 const { usersLimiter } = require('../../shield');
 
 const router = express.Router();
+
+// Publicly readable WebP avatar image endpoint (safe binary output, CORS-enabled for cross-origin frontend)
+router.get('/:id/avatar', getUserAvatar);
 
 router.use(protect);
 

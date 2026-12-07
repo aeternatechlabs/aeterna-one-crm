@@ -7,6 +7,8 @@ import {
   FileText,
   Plane,
   TrendingUp,
+  TrendingDown,
+  Minus,
   Sparkles,
   CheckSquare,
   ArrowRight,
@@ -67,6 +69,7 @@ export const DashboardPage = () => {
   const [selectedPeriod, setSelectedPeriod] = useState('30');
 
   const isSuperAdmin = user?.role === ROLES.SUPER_ADMIN || user?.role === 'super_admin';
+  const isDeveloper = user?.role === ROLES.DEVELOPER || user?.role === 'developer';
 
   // TanStack Query Cached Dashboard Summary & System Health (Rule 12)
   const {
@@ -83,7 +86,7 @@ export const DashboardPage = () => {
     health,
     isLoading: healthLoading,
     error: healthErrorObj,
-  } = useSystemHealth({ enabled: isSuperAdmin });
+  } = useSystemHealth({ enabled: isDeveloper });
 
   const summaryError = summaryErrorObj?.message || null;
   const healthError = healthErrorObj?.message || null;
@@ -202,6 +205,42 @@ export const DashboardPage = () => {
 
   const areaD = coords.length > 0 ? `${pathD} L ${coords[coords.length - 1].x} 180 L ${coords[0].x} 180 Z` : '';
 
+  const renderTrendPill = (trend) => {
+    if (summaryLoading) {
+      return (
+        <span className="metric-trend-pill is-neutral">
+          <Minus size={12} strokeWidth={2.5} />
+          <span>--%</span>
+        </span>
+      );
+    }
+    const pct = Number(trend?.changePercent ?? 0);
+    const direction = trend?.direction || (pct > 0 ? 'up' : pct < 0 ? 'down' : 'neutral');
+
+    if (direction === 'down') {
+      return (
+        <span className="metric-trend-pill is-down" title={`Previous ${selectedPeriod}d: ${trend?.previousCount ?? 0} → Current: ${trend?.currentCount ?? 0}`}>
+          <TrendingDown size={12} strokeWidth={2.5} />
+          <span>{pct}%</span>
+        </span>
+      );
+    }
+    if (direction === 'neutral' || pct === 0) {
+      return (
+        <span className="metric-trend-pill is-neutral" title={`Previous ${selectedPeriod}d: ${trend?.previousCount ?? 0} → Current: ${trend?.currentCount ?? 0}`}>
+          <Minus size={12} strokeWidth={2.5} />
+          <span>0%</span>
+        </span>
+      );
+    }
+    return (
+      <span className="metric-trend-pill" title={`Previous ${selectedPeriod}d: ${trend?.previousCount ?? 0} → Current: ${trend?.currentCount ?? 0}`}>
+        <TrendingUp size={12} strokeWidth={2.5} />
+        <span>+{pct}%</span>
+      </span>
+    );
+  };
+
   return (
     <div className="dashboard-page">
       {/* 1. Hero Greeting & Heritage Skyline Banner */}
@@ -237,12 +276,9 @@ export const DashboardPage = () => {
           <div className="metric-data-group">
             <span className="metric-label-text">Total Leads</span>
             <span className="metric-value-number">
-              {summaryLoading ? '...' : (summary?.metrics?.totalLeads ?? 1384).toLocaleString()}
+              {summaryLoading ? '...' : (summary?.metrics?.totalLeads ?? 0).toLocaleString()}
             </span>
-            <span className="metric-trend-pill">
-              <TrendingUp size={12} strokeWidth={2.5} />
-              <span>+18%</span>
-            </span>
+            {renderTrendPill(summary?.trends?.totalLeads)}
           </div>
           {/* Karnataka Heritage Lotus Emblem Watermark */}
           <Lotus className="metric-card-watermark" />
@@ -256,12 +292,9 @@ export const DashboardPage = () => {
           <div className="metric-data-group">
             <span className="metric-label-text">Active Students</span>
             <span className="metric-value-number">
-              {summaryLoading ? '...' : (summary?.metrics?.activeStudents ?? 392).toLocaleString()}
+              {summaryLoading ? '...' : (summary?.metrics?.activeStudents ?? 0).toLocaleString()}
             </span>
-            <span className="metric-trend-pill">
-              <TrendingUp size={12} strokeWidth={2.5} />
-              <span>+22%</span>
-            </span>
+            {renderTrendPill(summary?.trends?.activeStudents)}
           </div>
           <Lotus className="metric-card-watermark" />
         </div>
@@ -274,12 +307,9 @@ export const DashboardPage = () => {
           <div className="metric-data-group">
             <span className="metric-label-text">Applications</span>
             <span className="metric-value-number">
-              {summaryLoading ? '...' : (summary?.metrics?.totalApplications ?? 176).toLocaleString()}
+              {summaryLoading ? '...' : (summary?.metrics?.totalApplications ?? 0).toLocaleString()}
             </span>
-            <span className="metric-trend-pill">
-              <TrendingUp size={12} strokeWidth={2.5} />
-              <span>+20%</span>
-            </span>
+            {renderTrendPill(summary?.trends?.totalApplications)}
           </div>
           <Lotus className="metric-card-watermark" />
         </div>
@@ -292,16 +322,55 @@ export const DashboardPage = () => {
           <div className="metric-data-group">
             <span className="metric-label-text">Visas Approved</span>
             <span className="metric-value-number">
-              {summaryLoading ? '...' : (summary?.metrics?.visasApproved ?? 118).toLocaleString()}
+              {summaryLoading ? '...' : (summary?.metrics?.visasApproved ?? 0).toLocaleString()}
             </span>
-            <span className="metric-trend-pill">
-              <TrendingUp size={12} strokeWidth={2.5} />
-              <span>+26%</span>
-            </span>
+            {renderTrendPill(summary?.trends?.visasApproved)}
           </div>
           <Lotus className="metric-card-watermark" />
         </div>
       </section>
+
+      {/* Super Admin Centralized Trash Statistics & 100-Record Warning */}
+      {isSuperAdmin && summary?.trashStats && (
+        <section className="mb-5 space-y-3" aria-label="Centralized Trash Overview">
+          {summary.trashStats.total >= (summary.trashStats.warningThreshold || 100) && (
+            <div
+              role="alert"
+              className="p-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3">
+                <AlertCircle size={20} className="text-amber-700 shrink-0" />
+                <div>
+                  <div className="text-sm font-bold">
+                    Trash Capacity Warning: {summary.trashStats.total} records in Trash
+                  </div>
+                  <div className="text-xs text-amber-800">
+                    Trash has reached the {summary.trashStats.warningThreshold || 100}-record threshold. Review and permanently delete unneeded items.
+                  </div>
+                </div>
+              </div>
+              <Link to="/trash" className="btn btn-primary btn-sm">
+                Manage Trash
+              </Link>
+            </div>
+          )}
+
+          <div className="p-4 rounded-xl bg-white border border-[#ebd9c8] flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="font-bold text-[#2b0c14]">
+              Centralized Trash: <span className="text-[#5a0c1e]">{summary.trashStats.total}</span> total
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-[#6f5747]">
+              <span>Organizations: <strong>{summary.trashStats.organizations}</strong></span>
+              <span>Staff: <strong>{summary.trashStats.staff}</strong></span>
+              <span>Tasks: <strong>{summary.trashStats.tasks}</strong></span>
+              <span>Leads: <strong>{summary.trashStats.leads}</strong></span>
+              <Link to="/trash" className="text-[#5a0c1e] font-semibold underline">
+                Open Trash
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 3. Admissions Pipeline Progress Ribbon */}
       <section className="dashboard-pipeline-card" aria-label="Admissions Pipeline Overview">
@@ -606,8 +675,8 @@ export const DashboardPage = () => {
         </section>
       </div>
 
-      {/* 5. System Health & Infrastructure Diagnostics (Super Admin Only) */}
-      {isSuperAdmin && (
+      {/* 5. System Health & Infrastructure Diagnostics (Developer Only) */}
+      {isDeveloper && (
         <section
           className="card"
           style={{

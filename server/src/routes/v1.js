@@ -11,6 +11,8 @@ const notificationRoutes = require('../modules/notifications/notification.routes
 const communicationRoutes = require('../modules/communications/communications.routes');
 const reportsRoutes = require('../modules/reports/reports.routes');
 const institutionRoutes = require('../modules/institutions/institution.routes');
+const trashRoutes = require('../modules/trash/trash.routes');
+const exportRoutes = require('../modules/exports/export.routes');
 const settingsRoutes = require('../modules/settings/settings.routes');
 const developerRoutes = require('../modules/developer/developer.routes');
 const { serveStorageFile } = require('../modules/vault/vault.controller');
@@ -25,6 +27,8 @@ router.use('/leads', leadRoutes);
 router.use('/pipeline', pipelineRoutes);
 router.use('/students', studentRoutes);
 router.use('/institutions', institutionRoutes);
+router.use('/trash', trashRoutes);
+router.use('/exports', exportRoutes);
 router.use('/tasks', taskRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/communications', communicationRoutes);

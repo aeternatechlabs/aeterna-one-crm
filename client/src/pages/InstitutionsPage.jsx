@@ -16,6 +16,8 @@ import {
   Trash2,
   Globe,
   Filter,
+  Edit2,
+  Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -65,6 +67,7 @@ export const InstitutionsPage = () => {
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingInstitution, setEditingInstitution] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   // TanStack Query Filters Memoization
@@ -451,23 +454,44 @@ export const InstitutionsPage = () => {
                   </div>
                 )}
 
-                {/* Card Footer: Branch & Actions */}
+                {/* Card Footer: Branch, Live Lead Count & Actions */}
                 <div className="institution-card-footer">
-                  <span className="institution-branch-tag">
-                    Branch: {inst.branch}
-                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="institution-branch-tag">
+                      Branch: {inst.branch}
+                    </span>
+                    <span className="institution-pill">
+                      <Users size={11} />
+                      <span>{inst.activeLeadCount ?? 0} Active Leads</span>
+                    </span>
+                  </div>
 
-                  {user?.role === ROLES.SUPER_ADMIN && (
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      className="btn btn-secondary btn-xs text-rose-600 hover:text-rose-800"
-                      onClick={() => setDeleteTarget(inst)}
-                      title="Delete Institution"
+                      className="btn btn-secondary btn-xs"
+                      onClick={() => {
+                        setEditingInstitution(inst);
+                        setIsAddModalOpen(true);
+                      }}
+                      title="Edit Institution"
                     >
-                      <Trash2 size={12} />
-                      <span>Remove</span>
+                      <Edit2 size={12} />
+                      <span>Edit</span>
                     </button>
-                  )}
+
+                    {(user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.BRANCH_MANAGER) && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-xs text-rose-600 hover:text-rose-800"
+                        onClick={() => setDeleteTarget(inst)}
+                        title="Move to Trash"
+                      >
+                        <Trash2 size={12} />
+                        <span>Trash</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );
@@ -508,10 +532,14 @@ export const InstitutionsPage = () => {
         </section>
       )}
 
-      {/* 6. Add Institution Modal */}
+      {/* 6. Add / Edit Institution Modal */}
       <AddInstitutionModal
         isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        editingInstitution={editingInstitution}
+        onClose={() => {
+          setIsAddModalOpen(false);
+          setEditingInstitution(null);
+        }}
         onInstitutionCreated={handleInstitutionCreated}
       />
 
